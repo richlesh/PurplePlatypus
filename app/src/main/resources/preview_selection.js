@@ -115,9 +115,9 @@
         });
 
         // GitHub alerts -> > [!TYPE] blockquotes
-        each('div.markdown-alert', function (el) {
-            var m = /markdown-alert-(note|tip|important|warning|caution)/.exec(el.className);
-            var title = el.querySelector('.markdown-alert-title');
+        each('div.callout', function (el) {
+            var m = /callout-(note|tip|important|warning|caution)/.exec(el.className);
+            var title = el.querySelector('.callout-title');
             if (title) title.parentNode.removeChild(title);
             var quote = document.createElement('blockquote');
             var marker = document.createElement('p');

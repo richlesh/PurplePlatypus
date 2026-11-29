@@ -2837,6 +2837,48 @@ public class EditorWindow {
     }
 
     private void exportHtml() {
+        // Ask for the export options first, then for the file name.
+        JCheckBox embedBox = new JCheckBox(Messages.get("export.html.embedImages"));
+        JCheckBox embedStylesBox = new JCheckBox(Messages.get("export.html.embedStyles"));
+        JCheckBox convertLinksBox = new JCheckBox(Messages.get("export.html.convertMdLinks"));
+        JPanel optionsPanel = new JPanel();
+        optionsPanel.setLayout(new BoxLayout(optionsPanel, BoxLayout.Y_AXIS));
+        embedBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        embedStylesBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        convertLinksBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        optionsPanel.add(embedBox);
+        optionsPanel.add(embedStylesBox);
+        optionsPanel.add(convertLinksBox);
+        JOptionPane optionPane = new JOptionPane(optionsPanel, JOptionPane.PLAIN_MESSAGE,
+                JOptionPane.OK_CANCEL_OPTION);
+        JDialog optionsDialog = optionPane.createDialog(frame, Messages.get("menu.file.export") + " HTML");
+        optionsDialog.setVisible(true);
+        optionsDialog.dispose();
+        if (!Integer.valueOf(JOptionPane.OK_OPTION).equals(optionPane.getValue())) return;
+        boolean embedImgs = embedBox.isSelected();
+        boolean embedCss = embedStylesBox.isSelected();
+        boolean convertLinks = convertLinksBox.isSelected();
+        // On macOS a native save panel opened while the options dialog's window is still
+        // closing can dismiss itself at once (returning null). Give the window time to close.
+        javax.swing.Timer openSave = new javax.swing.Timer(250,
+                ev -> exportHtmlToFile(embedImgs, embedCss, convertLinks));
+        openSave.setRepeats(false);
+        openSave.start();
+    }
+
+    private void exportHtmlToFile(boolean embedImgs, boolean embedCss, boolean convertLinks) {
+        // Keep the accelerator de-duplication active while the Save dialog is up.
+        acceleratorActionInProgress = true;
+        try {
+            frame.toFront();
+            exportHtmlSave(embedImgs, embedCss, convertLinks);
+        } finally {
+            acceleratorActionInProgress = false;
+            lastAcceleratorActionTime = System.currentTimeMillis();
+        }
+    }
+
+    private void exportHtmlSave(boolean embedImgs, boolean embedCss, boolean convertLinks) {
         FileDialog dialog = new FileDialog(frame, Messages.get("menu.file.export") + " HTML", FileDialog.SAVE);
         if (currentFile != null) {
             dialog.setDirectory(currentFile.getParent());
@@ -2848,28 +2890,22 @@ public class EditorWindow {
             dialog.setFile("untitled.html");
         }
         dialog.setVisible(true);
-        if (dialog.getFile() != null) {
-            File outFile = new File(dialog.getDirectory(), dialog.getFile());
+        String chosenDir = dialog.getDirectory();
+        String chosenFile = dialog.getFile();
+        dialog.dispose();
+        if (chosenFile != null) {
+            File outFile = new File(chosenDir, chosenFile);
             if (!outFile.getName().contains(".")) {
                 outFile = new File(outFile.getAbsolutePath() + ".html");
             }
-            JCheckBox embedBox = new JCheckBox(Messages.get("export.html.embedImages"));
-            JCheckBox convertLinksBox = new JCheckBox(Messages.get("export.html.convertMdLinks"));
-            JPanel optionsPanel = new JPanel();
-            optionsPanel.setLayout(new BoxLayout(optionsPanel, BoxLayout.Y_AXIS));
-            embedBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-            convertLinksBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-            optionsPanel.add(embedBox);
-            optionsPanel.add(convertLinksBox);
-            int choice = JOptionPane.showConfirmDialog(frame, optionsPanel,
-                    Messages.get("menu.file.export") + " HTML",
-                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-            if (choice != JOptionPane.OK_OPTION) return;
             String body = getRenderedHtml();
-            if (embedBox.isSelected()) {
+            if (embedImgs) {
                 body = embedImages(body);
             }
-            if (convertLinksBox.isSelected()) {
+            if (embedCss) {
+                body = embedImportedStylesheets(body);
+            }
+            if (convertLinks) {
                 body = convertMdLinksToHtml(body);
             }
             String html = previewPanel.getStyledHtml(body, currentFile, preferences, true, editorPane.getText());
@@ -2880,6 +2916,59 @@ public class EditorWindow {
                         Messages.get("msg.error"), JOptionPane.ERROR_MESSAGE);
             }
         }
+    }
+
+    /**
+     * Replaces {@code @import} rules inside {@code <style>} blocks with the contents of the
+     * imported local stylesheet (resolved relative to the document, and nested imports
+     * relative to the importing file). An import with a media list is wrapped in
+     * {@code @media}. Remote imports and files that cannot be read are left unchanged.
+     */
+    private String embedImportedStylesheets(String html) {
+        if (currentFile == null || currentFile.getParentFile() == null) return html;
+        File baseDir = currentFile.getParentFile();
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(<style\\b[^>]*>)(.*?)(</style>)",
+                        java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL)
+                .matcher(html);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            String css = inlineCssImports(m.group(2), baseDir, 0);
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(m.group(1) + css + m.group(3)));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static final java.util.regex.Pattern CSS_IMPORT = java.util.regex.Pattern.compile(
+            "@import\\s+(?:url\\(\\s*(['\"]?)([^'\")]+)\\1\\s*\\)|(['\"])([^'\"]+)\\3)\\s*([^;]*);",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    private static String inlineCssImports(String css, File baseDir, int depth) {
+        if (depth > 5) return css;
+        java.util.regex.Matcher m = CSS_IMPORT.matcher(css);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            String ref = (m.group(2) != null ? m.group(2) : m.group(4)).trim();
+            String media = m.group(5).trim();
+            String replacement = m.group();
+            if (!ref.matches("(?i)^[a-z][a-z0-9+.-]*:.*") && !ref.startsWith("//")) {
+                try {
+                    File f = new File(java.net.URLDecoder.decode(ref.replace("+", "%2B"), StandardCharsets.UTF_8));
+                    if (!f.isAbsolute()) f = new File(baseDir, f.getPath());
+                    if (f.isFile()) {
+                        String content = Files.readString(f.toPath(), StandardCharsets.UTF_8);
+                        content = inlineCssImports(content, f.getParentFile(), depth + 1);
+                        replacement = media.isEmpty() ? content : "@media " + media + " {\n" + content + "\n}";
+                    }
+                } catch (IOException | IllegalArgumentException ex) {
+                    // Leave the @import in place
+                }
+            }
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(replacement));
+        }
+        m.appendTail(sb);
+        return sb.toString();
     }
 
     /**
