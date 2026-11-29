@@ -499,6 +499,8 @@ public class PreviewPanel extends JPanel {
                 sb.append("<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11/build/styles/")
                   .append(dark ? "github-dark" : "github").append(".min.css\">");
                 sb.append("<script src=\"https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11/build/highlight.min.js\"></script>");
+                // The CDN build doesn't know the Codegen and CPUSim64 languages, so add their definitions
+                sb.append("<script>").append(WebResources.highlightExtraLanguagesJs()).append("</script>");
             } else {
                 sb.append("<style>").append(WebResources.highlightCss(dark)).append("</style>");
                 sb.append("<script>").append(WebResources.highlightJs()).append("</script>");
