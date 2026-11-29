@@ -404,12 +404,6 @@ public class EditorWindow {
         exportMenu.add(exportDocxItem);
         exportMenu.add(exportTextItem);
         fileMenu.add(exportMenu);
-        if (isMac) {
-            fileMenu.addSeparator();
-            JMenuItem licenseItem = new JMenuItem(Messages.get("menu.file.licenseKey"));
-            licenseItem.addActionListener(e -> showLicenseDialog());
-            fileMenu.add(licenseItem);
-        }
         menuBar.add(fileMenu);
 
         // Edit menu
@@ -501,6 +495,10 @@ public class EditorWindow {
         editMenu.add(validateLinksItem);
 
         editMenu.addSeparator();
+        JMenuItem countItem = new JMenuItem(Messages.get("menu.edit.count"));
+        countItem.addActionListener(e -> showCountDialog());
+        editMenu.add(countItem);
+
         JMenuItem improveWritingItem = new JMenuItem(Messages.get("menu.edit.improveWriting"));
         improveWritingItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_I,
                 shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
@@ -526,12 +524,6 @@ public class EditorWindow {
             @Override public void menuCanceled(javax.swing.event.MenuEvent e) {}
         });
 
-        if (isMac) {
-            editMenu.addSeparator();
-            JMenuItem aiSettingsMenuItem = new JMenuItem(Messages.get("menu.app.aiSettings"));
-            aiSettingsMenuItem.addActionListener(e -> showAiSettingsDialog());
-            editMenu.add(aiSettingsMenuItem);
-        }
         menuBar.add(editMenu);
 
         // Search menu
@@ -855,10 +847,6 @@ public class EditorWindow {
         });
         helpMenu.add(helpItem);
 
-        JMenuItem checkForUpdatesItem = new JMenuItem(Messages.get("menu.help.checkForUpdates"));
-        checkForUpdatesItem.addActionListener(ev -> checkForUpdates());
-        helpMenu.add(checkForUpdatesItem);
-
         helpMenu.addSeparator();
 
         JMenuItem contactSupportItem = new JMenuItem(Messages.get("menu.help.contactSupport"));
@@ -890,6 +878,23 @@ public class EditorWindow {
             catch (Exception ex) { /* ignore */ }
         });
         helpMenu.add(purchaseLicenseItem);
+        JMenuItem licenseKeyItem = new JMenuItem(Messages.get("menu.file.licenseKey"));
+        licenseKeyItem.addActionListener(e -> showLicenseDialog());
+        helpMenu.add(licenseKeyItem);
+        JMenuItem checkForUpdatesItem = new JMenuItem(Messages.get("menu.help.checkForUpdates"));
+        checkForUpdatesItem.addActionListener(ev -> checkForUpdates());
+        helpMenu.add(checkForUpdatesItem);
+
+        helpMenu.addSeparator();
+        JMenuItem aiSettingsMenuItem = new JMenuItem(Messages.get("menu.app.aiSettings"));
+        aiSettingsMenuItem.addActionListener(e -> showAiSettingsDialog());
+        helpMenu.add(aiSettingsMenuItem);
+        JMenuItem aiAssistantItem = new JMenuItem(Messages.get("menu.help.aiAssistant"));
+        aiAssistantItem.addActionListener(e -> {
+            aiToggle.setSelected(!aiToggle.isSelected());
+            toggleAI();
+        });
+        helpMenu.add(aiAssistantItem);
 
         menuBar.add(helpMenu);
 
@@ -4065,6 +4070,28 @@ public class EditorWindow {
             statsDebounceTimer.setRepeats(false);
             statsDebounceTimer.start();
         }
+    }
+
+    /** Shows the line, word and character counts of the selection, or of the whole document if nothing is selected. */
+    private void showCountDialog() {
+        boolean hasSel = editorPane.getSelectionStart() != editorPane.getSelectionEnd();
+        String text = hasSel ? editorPane.getSelectedText() : editorPane.getText();
+        int lines;
+        if (hasSel) {
+            lines = 1;
+            for (int i = 0; i < text.length(); i++) {
+                if (text.charAt(i) == '\n') lines++;
+            }
+        } else {
+            lines = editorPane.getLineCount();
+        }
+        String trimmed = text.trim();
+        int words = trimmed.isEmpty() ? 0 : trimmed.split("\\s+").length;
+        JOptionPane.showMessageDialog(frame,
+                Messages.get(hasSel ? "dialog.count.selection" : "dialog.count.document",
+                        lines, words, text.codePointCount(0, text.length()),
+                        text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length),
+                Messages.get("dialog.count.title"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     public boolean confirmClose() {
