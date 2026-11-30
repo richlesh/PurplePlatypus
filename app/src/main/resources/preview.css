@@ -30,7 +30,7 @@ p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th {
     unicode-bidi: plaintext;
 }
 
-h1, h2, h3 {
+h1, h2, h3, h4, h5, h6 {
     color: #333;
 }
 
@@ -207,3 +207,4 @@ mjx-container svg {
 .callout-warning .callout-title     { color: #9a6700; }
 .callout-caution     { border-left-color: #cf222e; }
 .callout-caution .callout-title     { color: #cf222e; }
+
