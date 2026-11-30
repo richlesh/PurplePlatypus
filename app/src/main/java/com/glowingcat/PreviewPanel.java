@@ -471,6 +471,14 @@ public class PreviewPanel extends JPanel {
             // Needs highlight.js if there's a fenced code block that isn't mermaid
             needsHighlightJs = java.util.regex.Pattern.compile("```(?!mermaid)\\w").matcher(markdown).find();
         }
+        // In exports, decide from the rendered HTML so text that merely mentions ```mermaid
+        // doesn't pull in the Mermaid library.
+        if (forExport) {
+            needsMermaid = bodyHtml.contains("language-mermaid");
+        }
+        // The lightbox enlarges images and Mermaid diagrams. Exports only need it when the
+        // document has one of those (emoji and keyboard-symbol images don't count).
+        boolean needsLightbox = !forExport || needsMermaid || hasContentImages(bodyHtml);
 
         String title = "";
         if (currentFile != null) {
@@ -571,11 +579,24 @@ public class PreviewPanel extends JPanel {
         }
 
         // Lightbox for images and Mermaid diagrams (right-click to enlarge)
-        sb.append("<style>").append(WebResources.lightboxCss()).append("</style>");
-        sb.append("<script>").append(WebResources.lightboxJs()).append("</script>");
+        if (needsLightbox) {
+            sb.append("<style>").append(WebResources.lightboxCss()).append("</style>");
+            sb.append("<script>").append(WebResources.lightboxJs()).append("</script>");
+        }
 
         sb.append("</head><body dir=\"auto\"").append(dark ? " class=\"dark-mode\"" : "").append(">").append(bodyHtml).append("</body></html>");
         return sb.toString();
+    }
+
+    private static final java.util.regex.Pattern CONTENT_IMAGE = java.util.regex.Pattern.compile(
+            "(?i)<svg\\b|<img\\b(?![^>]*\\bclass=\"(?:emoji|kbd-symbol)\\b)[^>]*>");
+
+    /**
+     * Returns true if the HTML has a real image: an {@code <img>} that isn't an emoji or
+     * keyboard-symbol glyph, or an inline {@code <svg>} (from Embed Images).
+     */
+    static boolean hasContentImages(String html) {
+        return html != null && CONTENT_IMAGE.matcher(html).find();
     }
 
     /**
