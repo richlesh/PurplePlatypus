@@ -9,6 +9,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Split-pane editor** — Write Markdown on the left, see the rendered HTML preview on the right, with synchronized scrolling so the preview stays aligned with your position in the editor
 - **Live preview** — The preview updates in real time as you type, with no manual refresh needed
 - **AI writing assistant** — Built-in chat panel powered by LLM APIs to help draft, edit, and improve your markdown content
+- **AI agent tools** — The AI can search the web (Brave Search or Tavily), fetch web pages, read and write files, and run shell commands in a working folder you control, asking you before every write and command
 - **Improve Writing (AI)** — One-click command (Edit menu, ⌘/Ctrl+⌥/Alt+I) that sends the selected text, or the whole document, to the AI to fix grammar, spelling, clarity, and flow while preserving meaning and Markdown structure; the result comes back as a reviewable diff
 - **Live spell checker** — Real-time spell and grammar checking powered by LanguageTool with support for 31 languages; spelling mistakes get a red squiggly underline and grammar/style issues a blue one; right-click a word for spelling suggestions and "Add to Dictionary", or right-click a grammar issue for its explanation and suggested fixes; language packs download on demand from Maven Central
 - **Localization** — Full UI localization in English, Spanish, French, German, Italian, Japanese, and Simplified Chinese; select language in Preferences; RTL content support (Arabic, Hebrew) in preview and AI chat
@@ -102,6 +103,20 @@ The AI chat panel renders responses with full markdown support (tables, code blo
 
 Configure your LLM provider in Preferences (vendor, model, and API key). For custom or corporate APIs, select the "Generic" vendor and use "Configure..." to define a YAML configuration with custom endpoints, headers, authentication, and response parsing.
 
+### Agent Tools
+
+The AI can use tools to answer a request:
+
+- **Web search and web pages** — Search the web and fetch a page's text. Web search is set up in **AI Settings > Web Search**: choose Brave Search or Tavily, enter an API key, or click **Get API key...** to get one. Web search stays off until a key is entered. The providers are defined in the `searchProviders` section of `ai_vendors.yml`.
+- **Files** — List, read, and write files in the working folder.
+- **Shell commands** — Run a command in the working folder (120-second timeout).
+
+Writing a file and running a command always ask first, with a green **Allow**, a blue **Always** (allows that tool for the rest of the session), and a red **Deny** button. Each tool call appears in the chat as a card showing its arguments and result. Searching, fetching pages, and listing or reading files don't ask.
+
+The status pane at the bottom of the AI chat shows the **working folder** the tools are limited to. It starts as the open document's folder; click **Set Directory...** to choose another one for the session. Paths outside the folder are refused, including through `..` or symbolic links, and `~/.config/glowingcat`, `~/.ssh`, `~/.aws`, `~/.gnupg`, and keychains are always refused.
+
+Tools work with OpenAI-compatible vendors (including Ollama models that support tools, such as `gpt-oss` and `qwen3`) and Anthropic. For OpenAI, requests that may use tools go through the Responses API (`/v1/responses`), since OpenAI's reasoning models only accept tools there; another OpenAI-compatible vendor that rejects tools on Chat Completions the same way is switched to it automatically. With the Generic (YAML) vendor, or a model that doesn't support tools, the AI answers without them. A prompt stops after 25 tool rounds. The chat updates messages in place as the agent works, so the view doesn't flash or jump.
+
 ## Generic LLM Vendor
 
 The Generic vendor supports any LLM API through a YAML configuration file (`~/.config/glowingcat/generic.yml`):
@@ -141,7 +156,7 @@ All settings are stored in `~/.config/glowingcat/`. The folder is readable only 
 | File | Purpose |
 |------|---------|
 | `purpleplatypus-settings.json` | Editor settings, fonts, appearance, window state, recent files |
-| `ai-settings.json` | LLM vendor, model, API key, AI fonts, chat colors |
+| `ai-settings.json` | LLM vendor, model, API key, web search provider and API keys, AI fonts, chat colors |
 | `generic.yml` | Generic LLM vendor configuration |
 | `purpleplatypus/user-dictionary.txt` | Words added to the spell checker |
 | `purpleplatypus/languages/` | Downloaded LanguageTool language packs |
@@ -298,6 +313,7 @@ classDiagram
     class LLMClient {
         <<interface>>
         +chat(List~Map~ messages, String systemPrompt) String
+        +chatWithTools(String systemPrompt, List~AgentMessage~ messages, List~ToolSpec~ tools) Reply
     }
 
     class OpenAIClient {

@@ -1217,6 +1217,8 @@ public class EditorWindow {
         aiChatPanel = AIChatPanel.builder()
             .editor(new DocumentEditor() {
                 @Override public String getText() { return editorPane.getText(); }
+                // The open file; the AI chat's working folder follows its folder
+                @Override public String getFilepath() { return currentFile != null ? currentFile.getAbsolutePath() : null; }
                 private boolean truncationWarningShown = false;
                 @Override public String getContextText() {
                     String fullText = editorPane.getText();
