@@ -36,7 +36,7 @@ public class SpellCheckController {
      * Creates a spell-check controller for the given text area.
      *
      * @param textArea  the editor component
-     * @param configDir directory for user dictionary storage (e.g., ~/.purpleplatypus/)
+     * @param configDir directory for user dictionary storage (e.g., ~/.config/glowingcat/purpleplatypus/)
      */
     public SpellCheckController(RSyntaxTextArea textArea, Path configDir) {
         this(textArea, configDir, "en");
@@ -46,7 +46,7 @@ public class SpellCheckController {
      * Creates a spell-check controller for the given text area with a specific language.
      *
      * @param textArea  the editor component
-     * @param configDir directory for user dictionary storage (e.g., ~/.purpleplatypus/)
+     * @param configDir directory for user dictionary storage (e.g., ~/.config/glowingcat/purpleplatypus/)
      * @param langCode  the language code (e.g., "en", "fr", "de")
      */
     public SpellCheckController(RSyntaxTextArea textArea, Path configDir, String langCode) {

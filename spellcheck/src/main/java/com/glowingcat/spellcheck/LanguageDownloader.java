@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 /**
  * Downloads LanguageTool language JARs from Maven Central to a local directory.
  * <p>
- * Downloaded JARs are cached in {@code ~/.purpleplatypus/languages/} so they
+ * Downloaded JARs are cached in {@code ~/.config/glowingcat/purpleplatypus/languages/} so they
  * only need to be downloaded once per language. Dependencies (POS dictionaries,
  * morphology JARs, etc.) are discovered automatically by parsing the language
  * JAR's POM file from Maven Central.

@@ -452,7 +452,7 @@ Configure the AI assistant using the **AI Settings** menu item (found in the Edi
 
 ### Generic LLM Vendor
 
-For custom or corporate APIs, select the **Generic** vendor and use **Configure...** to define a YAML configuration file (`~/.glowingcat-generic.yml`).
+For custom or corporate APIs, select the **Generic** vendor and use **Configure...** to define a YAML configuration file (`~/.config/glowingcat/generic.yml`).
 
 The Generic vendor supports:
 
@@ -536,7 +536,7 @@ Change the spell-check language in PurplePlatypus menu -> Settings -> Spell Chec
 
 ### User Dictionary
 
-Right-click a highlighted word and choose "Add to Dictionary" to add it to your personal dictionary. User dictionary entries are stored in `~/.purpleplatypus/user-dictionary.txt`.
+Right-click a highlighted word and choose "Add to Dictionary" to add it to your personal dictionary. User dictionary entries are stored in `~/.config/glowingcat/purpleplatypus/user-dictionary.txt`.
 
 ---
 
@@ -743,11 +743,13 @@ PurplePlatypus automatically saves and restores:
 
 | File | Location | Purpose |
 |------|----------|---------|
-| App settings | `~/.purpleplatypus-settings.json` | Editor settings, fonts, appearance, window state, recent files |
-| AI settings | `~/.glowingcat-ai-settings.json` | LLM vendor, model, API key, AI fonts, chat colors |
-| Generic vendor config | `~/.glowingcat-generic.yml` | Custom LLM API configuration |
-| User dictionary | `~/.purpleplatypus/user-dictionary.txt` | Custom words added to spell checker |
-| Language packs | `~/.purpleplatypus/languages/` | Downloaded LanguageTool language JARs |
+| App settings | `~/.config/glowingcat/purpleplatypus-settings.json` | Editor settings, fonts, appearance, window state, recent files |
+| AI settings | `~/.config/glowingcat/ai-settings.json` | LLM vendor, model, API key, AI fonts, chat colors |
+| Generic vendor config | `~/.config/glowingcat/generic.yml` | Custom LLM API configuration |
+| User dictionary | `~/.config/glowingcat/purpleplatypus/user-dictionary.txt` | Custom words added to spell checker |
+| Language packs | `~/.config/glowingcat/purpleplatypus/languages/` | Downloaded LanguageTool language JARs |
+
+The `~/.config/glowingcat` folder and its settings files are readable only by your user account, because the AI settings can contain API keys. Settings files from older versions, stored directly in your home folder, are moved here automatically the first time the app runs.
 
 ---
 
@@ -815,7 +817,7 @@ For documents over 20,000 characters, the AI assistant receives a truncated port
 
 ### Spell Check Language Download
 
-When switching to a new spell-check language, PurplePlatypus downloads the required LanguageTool language pack from Maven Central. This requires an internet connection and may take a moment. Once downloaded, language packs are cached locally in `~/.purpleplatypus/languages/` and won't need to be downloaded again.
+When switching to a new spell-check language, PurplePlatypus downloads the required LanguageTool language pack from Maven Central. This requires an internet connection and may take a moment. Once downloaded, language packs are cached locally in `~/.config/glowingcat/purpleplatypus/languages/` and won't need to be downloaded again.
 
 ### Preview Not Rendering
 
@@ -829,8 +831,8 @@ If the preview pane is blank or not updating:
 
 To reset all settings to defaults, delete the settings files:
 
-- `~/.purpleplatypus-settings.json` (app settings)
-- `~/.glowingcat-ai-settings.json` (AI settings)
+- `~/.config/glowingcat/purpleplatypus-settings.json` (app settings)
+- `~/.config/glowingcat/ai-settings.json` (AI settings)
 
 ---
 

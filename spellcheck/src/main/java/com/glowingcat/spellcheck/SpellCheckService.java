@@ -91,7 +91,7 @@ public class SpellCheckService {
     /**
      * Creates the spell-check service with the default language (English).
      *
-     * @param configDir directory for storing the user dictionary (e.g., ~/.purpleplatypus/)
+     * @param configDir directory for storing the user dictionary (e.g., ~/.config/glowingcat/purpleplatypus/)
      */
     public SpellCheckService(Path configDir) {
         this(configDir, "en");
@@ -100,7 +100,7 @@ public class SpellCheckService {
     /**
      * Creates the spell-check service with a specified language.
      *
-     * @param configDir directory for storing the user dictionary (e.g., ~/.purpleplatypus/)
+     * @param configDir directory for storing the user dictionary (e.g., ~/.config/glowingcat/purpleplatypus/)
      * @param langCode  the language code (e.g., "en", "fr", "de")
      */
     public SpellCheckService(Path configDir, String langCode) {
@@ -686,6 +686,13 @@ public class SpellCheckService {
             Files.createDirectories(configDir);
             List<String> sorted = userDictionary.stream().sorted().collect(Collectors.toList());
             Files.write(userDictPath, sorted, StandardCharsets.UTF_8);
+            try {
+                // Owner-only, like the other config files
+                Files.setPosixFilePermissions(userDictPath,
+                        java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+            } catch (UnsupportedOperationException ignored) {
+                // non-POSIX file system
+            }
         } catch (IOException e) {
             System.err.println("SpellCheckService: Could not save user dictionary: " + e.getMessage());
         }

@@ -6,7 +6,7 @@
  * Preferences.java
  *
  * Manages user preferences for the PurplePlatypus application. Preferences are
- * persisted as a JSON file ({@code .purpleplatypus-settings.json}) in the user's home directory.
+ * persisted as a JSON file ({@code purpleplatypus-settings.json}) in {@code ~/.config/glowingcat/}.
  * Includes font family and font size settings for both the editor and preview panes.
  */
 package com.glowingcat;
@@ -27,12 +27,14 @@ import java.nio.file.Paths;
 /**
  * Holds and persists user preferences for PurplePlatypus.
  * <p>
- * Preferences are loaded from and saved to {@code ~/.purpleplatypus-settings.json}.
+ * Preferences are loaded from and saved to {@code ~/.config/glowingcat/purpleplatypus-settings.json}
+ * (owner-only, 600). A file left at the old {@code ~/.purpleplatypus-settings.json} is moved there.
  * If the file does not exist or cannot be read, sensible defaults are used.
  */
 public class Preferences {
 
-    private static final String PREFS_FILENAME = ".purpleplatypus-settings.json";
+    private static final String PREFS_FILENAME = "purpleplatypus-settings.json";
+    private static final String LEGACY_PREFS_FILENAME = ".purpleplatypus-settings.json";
 
     /** Font family for the markdown editor pane. */
     private String editorFontFamily = "Monospaced";
@@ -384,7 +386,7 @@ public class Preferences {
     }
 
     private static Path getPrefsPath() {
-        return Paths.get(System.getProperty("user.home"), PREFS_FILENAME);
+        return com.glowingcat.aichat.ConfigPaths.file(PREFS_FILENAME, LEGACY_PREFS_FILENAME);
     }
 
     public static Preferences load() {
@@ -406,14 +408,14 @@ public class Preferences {
     }
 
     /**
-     * Migrate legacy AI settings from this file to ~/.glowingcat-ai-settings.json.
+     * Migrate legacy AI settings from this file to the AI settings file.
      * Only migrates if the AI settings file does not already exist and this file
      * contains legacy AI fields.
      */
     private void migrateAiSettings() {
         if (!hasLegacyAiSettings()) return;
 
-        Path aiPath = Paths.get(System.getProperty("user.home"), ".glowingcat-ai-settings.json");
+        Path aiPath = AIChatPreferences.settingsPath();
         if (Files.exists(aiPath)) {
             // AI settings file already exists, just clear legacy fields
             clearLegacyAiSettings();
@@ -443,7 +445,7 @@ public class Preferences {
     public void save() {
         Path path = getPrefsPath();
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
-        try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
+        try (Writer writer = com.glowingcat.aichat.ConfigPaths.newWriter(path)) {
             gson.toJson(this, writer);
         } catch (IOException e) {
             // Silently fail - preferences are non-critical

@@ -1502,7 +1502,8 @@ public class EditorWindow {
         editorPane.setPopupMenu(editorContextMenu);
 
         // Spell checking — initialize controller and enable by default
-        Path spellCheckConfigDir = Paths.get(System.getProperty("user.home"), ".purpleplatypus");
+        // User dictionary and downloaded language packs; moves a legacy ~/.purpleplatypus/ here.
+        Path spellCheckConfigDir = com.glowingcat.aichat.ConfigPaths.dir("purpleplatypus", ".purpleplatypus");
         spellCheckController = new SpellCheckController(editorPane, spellCheckConfigDir, preferences.getSpellCheckLanguage());
         spellCheckController.setStyleChecksEnabled(preferences.isStyleChecks());
         spellCheckController.setOnLanguageReady(() -> {
