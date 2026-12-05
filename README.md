@@ -104,7 +104,7 @@ Configure your LLM provider in Preferences (vendor, model, and API key). For cus
 
 ## Generic LLM Vendor
 
-The Generic vendor supports any LLM API through a YAML configuration file (`~/.glowingcat-generic.yml`):
+The Generic vendor supports any LLM API through a YAML configuration file (`~/.config/glowingcat/generic.yml`):
 
 - **Custom endpoints** — Define any REST API URL with variable substitution
 - **Flexible authentication** — Bearer tokens, Basic auth, API keys, or OAuth/IAM token exchange
@@ -120,11 +120,34 @@ Sample configurations for Amazon Bedrock, Anthropic, IBM watsonx.ai, Microsoft A
 
 - **HTML** — Fully styled HTML with CSS. The export dialog offers **Embed Images** (SVG images are inlined as `<svg>` markup, bitmaps as Base64 data URIs; otherwise relative image links are preserved) and **Convert .md links to .html** (rewrites relative links to `.md`/`.markdown` files, keeping any `#fragment`)
 - **PDF** — Print-to-file via the system's PDF output, with print-friendly links (URLs shown in parentheses)
-- **Word Document (DOCX)** — Export to `.docx` with real Heading 1–6 styles (shown in Word's Navigation pane), tables with borders, shaded repeating header rows, column alignment and inline formatting in cells, images at their natural proportions (scaled down to the page width), math support for inline and multi-line `$$` block LaTeX (converted to OMML), and Mermaid diagrams rendered as PNG images
+- **Word Document (DOCX)** — Export to `.docx` with:
+  - Real Heading 1–6 styles (shown in Word's Navigation pane), each with a bookmark so internal `[text](#heading)` links jump to it; external links are clickable hyperlinks that show only the link text
+  - Full-width tables with fixed, evenly sized columns, borders, shaded repeating header rows, column alignment, and inline formatting in cells
+  - Images at their natural size, honoring `{width=…}` / `{height=…}` attributes (px, %, in, cm, pt; percentages are relative to the page text width) and scaled down to fit the page
+  - SVG images and Mermaid diagrams embedded as SVG, so they stay sharp in Word 2016 and later, with a PNG fallback for older Word versions and other viewers
+  - Emoji shortcodes as emoji characters; GitHub-only shortcodes such as `:shipit:` are downloaded and placed inline as images (left as text when offline)
+  - `~subscript~` and `^superscript^`
+  - Inline and multi-line `$$` block LaTeX math (converted to OMML)
+  - The export runs in the background, so the editor stays responsive while diagrams render
 - **TextBundle** — Standard `.textbundle` package with `text.md`, `info.json`, and images copied into `assets/` (preserving subfolder hierarchy)
 - **TextPack** — Compressed `.textpack` file (zipped TextBundle) for easy sharing
 - **RTF** — Rich Text Format with headings, bold, italic, strikethrough, code, lists, and block quotes
 - **Plain Text** — Export markdown content as plain text with formatting stripped
+
+## Settings Files
+
+All settings are stored in `~/.config/glowingcat/`. The folder is readable only by your user account (`700`) and each file is `600`, because the AI settings and Generic vendor configuration can contain API keys and other secrets.
+
+| File | Purpose |
+|------|---------|
+| `purpleplatypus-settings.json` | Editor settings, fonts, appearance, window state, recent files |
+| `ai-settings.json` | LLM vendor, model, API key, AI fonts, chat colors |
+| `generic.yml` | Generic LLM vendor configuration |
+| `purpleplatypus/user-dictionary.txt` | Words added to the spell checker |
+| `purpleplatypus/languages/` | Downloaded LanguageTool language packs |
+| `glowingcat-ai-*.md` | Last AI system prompt, prompt, and response (developer mode only, when running from an IDE) |
+
+Older versions kept these files directly in the home folder (`~/.purpleplatypus-settings.json`, `~/.glowingcat-ai-settings.json`, `~/.glowingcat-generic.yml`, `~/.purpleplatypus/`, and so on). They are moved to `~/.config/glowingcat/` automatically the first time they are used. Older builds will no longer see them after the move.
 
 ## Platform Support
 
