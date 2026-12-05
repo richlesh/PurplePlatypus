@@ -3446,31 +3446,52 @@ public class EditorWindow {
             if (!outFile.getName().contains(".")) {
                 outFile = new File(outFile.getAbsolutePath() + ".docx");
             }
-            try {
-                String markdown = editorPane.getText();
+            final File target = outFile;
+            final String markdown = editorPane.getText();
+            final File source = currentFile;
+            // Export off the EDT: rendering Mermaid/SVG uses a JavaFX window, and on macOS
+            // showing it calls back into the EDT, so blocking the EDT would stall every render.
+            frame.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+            new SwingWorker<Void, Void>() {
+                @Override
+                protected Void doInBackground() throws Exception {
+                    // Parse markdown using the same extensions as preview
+                    org.commonmark.Extension tablesExt = org.commonmark.ext.gfm.tables.TablesExtension.create();
+                    org.commonmark.Extension strikethroughExt = org.commonmark.ext.gfm.strikethrough.StrikethroughExtension.create();
+                    org.commonmark.Extension taskListExt = org.commonmark.ext.task.list.items.TaskListItemsExtension.create();
+                    org.commonmark.Extension autolinkExt = org.commonmark.ext.autolink.AutolinkExtension.create();
+                    org.commonmark.Extension footnotesExt = org.commonmark.ext.footnotes.FootnotesExtension.create();
+                    org.commonmark.Extension headingAnchorExt = org.commonmark.ext.heading.anchor.HeadingAnchorExtension.create();
+                    org.commonmark.Extension imageAttrExt = org.commonmark.ext.image.attributes.ImageAttributesExtension.create();
+                    org.commonmark.Extension insExt = org.commonmark.ext.ins.InsExtension.create();
+                    org.commonmark.Extension yamlExt = org.commonmark.ext.front.matter.YamlFrontMatterExtension.create();
+                    java.util.List<org.commonmark.Extension> extensions = java.util.Arrays.asList(
+                            tablesExt, strikethroughExt, taskListExt, autolinkExt, footnotesExt,
+                            headingAnchorExt, imageAttrExt, insExt, yamlExt);
+                    org.commonmark.parser.Parser parser = org.commonmark.parser.Parser.builder().extensions(extensions).build();
+                    DocxExporter exporter = new DocxExporter(source);
+                    // Protect $$...$$ blocks (including multi-line ones) from the Markdown parser,
+                    // then apply the same GFM extras as the preview (emoji shortcodes, ~sub~, ^sup^).
+                    String prepared = com.glowingcat.aichat.MarkdownExtras.preprocessMarkdown(
+                            exporter.protectDisplayMath(markdown));
+                    org.commonmark.node.Node document = parser.parse(prepared);
+                    exporter.export(document, target);
+                    return null;
+                }
 
-                // Parse markdown using the same extensions as preview
-                org.commonmark.Extension tablesExt = org.commonmark.ext.gfm.tables.TablesExtension.create();
-                org.commonmark.Extension strikethroughExt = org.commonmark.ext.gfm.strikethrough.StrikethroughExtension.create();
-                org.commonmark.Extension taskListExt = org.commonmark.ext.task.list.items.TaskListItemsExtension.create();
-                org.commonmark.Extension autolinkExt = org.commonmark.ext.autolink.AutolinkExtension.create();
-                org.commonmark.Extension footnotesExt = org.commonmark.ext.footnotes.FootnotesExtension.create();
-                org.commonmark.Extension headingAnchorExt = org.commonmark.ext.heading.anchor.HeadingAnchorExtension.create();
-                org.commonmark.Extension imageAttrExt = org.commonmark.ext.image.attributes.ImageAttributesExtension.create();
-                org.commonmark.Extension insExt = org.commonmark.ext.ins.InsExtension.create();
-                org.commonmark.Extension yamlExt = org.commonmark.ext.front.matter.YamlFrontMatterExtension.create();
-                java.util.List<org.commonmark.Extension> extensions = java.util.Arrays.asList(
-                        tablesExt, strikethroughExt, taskListExt, autolinkExt, footnotesExt,
-                        headingAnchorExt, imageAttrExt, insExt, yamlExt);
-                org.commonmark.parser.Parser parser = org.commonmark.parser.Parser.builder().extensions(extensions).build();
-                DocxExporter exporter = new DocxExporter(currentFile);
-                // Protect $$...$$ blocks (including multi-line ones) from the Markdown parser.
-                org.commonmark.node.Node document = parser.parse(exporter.protectDisplayMath(markdown));
-                exporter.export(document, outFile);
-            } catch (Exception ex) {
-                JOptionPane.showMessageDialog(frame, Messages.get("msg.error", ex.getMessage()),
-                        Messages.get("msg.error"), JOptionPane.ERROR_MESSAGE);
-            }
+                @Override
+                protected void done() {
+                    frame.setCursor(Cursor.getDefaultCursor());
+                    try {
+                        get();
+                    } catch (Exception ex) {
+                        Throwable cause = ex instanceof java.util.concurrent.ExecutionException && ex.getCause() != null
+                                ? ex.getCause() : ex;
+                        JOptionPane.showMessageDialog(frame, Messages.get("msg.error", cause.getMessage()),
+                                Messages.get("msg.error"), JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            }.execute();
         }
     }
 
