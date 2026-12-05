@@ -259,6 +259,73 @@ public class PreviewPanel extends JPanel {
     }
 
     /**
+     * Cache-busting token appended to local stylesheet, script and image URLs after a
+     * Shift-click on Reload; 0 until the first such reload. It stays set so later
+     * incremental updates keep using the fresh URLs instead of WebView's cached copies.
+     */
+    private long resourceVersion = 0;
+
+    /**
+     * Forces a full reload that also re-reads linked local .css, .js and image files from
+     * disk, by giving their URLs a new query string that WebView hasn't cached.
+     */
+    public void reloadLinkedResources() {
+        resourceVersion = System.currentTimeMillis();
+        forceFullReload();
+    }
+
+    private static final java.util.regex.Pattern RESOURCE_TAG = java.util.regex.Pattern.compile(
+            "(?i)<(?:img|script|link|source|video|audio)\\b[^>]*>");
+    private static final java.util.regex.Pattern RESOURCE_ATTR = java.util.regex.Pattern.compile(
+            "(?i)(?<![-\\w])((?:src|href)\\s*=\\s*\")([^\"]*)(\")");
+    private static final java.util.regex.Pattern STYLE_BLOCK = java.util.regex.Pattern.compile(
+            "(?is)(<style\\b[^>]*>)(.*?)(</style>)");
+    private static final java.util.regex.Pattern CSS_IMPORT_URL = java.util.regex.Pattern.compile(
+            "(?i)(@import\\s+(?:url\\(\\s*)?['\"]?)([^'\")\\s]+)");
+
+    /** Adds the cache-busting token to local resource URLs in tags and {@code @import} rules. */
+    static String bustLocalUrls(String html, long version) {
+        java.util.regex.Matcher tag = RESOURCE_TAG.matcher(html);
+        StringBuilder sb = new StringBuilder();
+        while (tag.find()) {
+            java.util.regex.Matcher attr = RESOURCE_ATTR.matcher(tag.group());
+            StringBuilder t = new StringBuilder();
+            while (attr.find()) {
+                attr.appendReplacement(t, java.util.regex.Matcher.quoteReplacement(
+                        attr.group(1) + bustUrl(attr.group(2), version) + attr.group(3)));
+            }
+            attr.appendTail(t);
+            tag.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(t.toString()));
+        }
+        tag.appendTail(sb);
+        java.util.regex.Matcher style = STYLE_BLOCK.matcher(sb.toString());
+        StringBuilder out = new StringBuilder();
+        while (style.find()) {
+            java.util.regex.Matcher imp = CSS_IMPORT_URL.matcher(style.group(2));
+            StringBuilder css = new StringBuilder();
+            while (imp.find()) {
+                imp.appendReplacement(css, java.util.regex.Matcher.quoteReplacement(
+                        imp.group(1) + bustUrl(imp.group(2), version)));
+            }
+            imp.appendTail(css);
+            style.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(
+                    style.group(1) + css + style.group(3)));
+        }
+        style.appendTail(out);
+        return out.toString();
+    }
+
+    /** Appends {@code ppv=<version>} to a local URL; remote, data: and fragment-only URLs are unchanged. */
+    static String bustUrl(String url, long version) {
+        if (url.isEmpty() || url.startsWith("#") || url.startsWith("//")) return url;
+        if (url.matches("(?i)^[a-z][a-z0-9+.-]*:.*") && !url.regionMatches(true, 0, "file:", 0, 5)) return url;
+        int hash = url.indexOf('#');
+        String base = hash >= 0 ? url.substring(0, hash) : url;
+        String frag = hash >= 0 ? url.substring(hash) : "";
+        return base + (base.contains("?") ? "&" : "?") + "ppv=" + version + frag;
+    }
+
+    /**
      * Updates the preview with the given markdown text.
      */
     public void updatePreview(String markdown, File currentFile, Preferences preferences) {
@@ -335,6 +402,11 @@ public class PreviewPanel extends JPanel {
 
         // Replace non-BMP characters (emoji) with Twemoji SVG images
         html = com.glowingcat.aichat.EmojiReplacer.replaceEmoji(html);
+
+        // After a Shift-click on Reload, give local resources fresh URLs so they're re-read
+        if (resourceVersion > 0) {
+            html = bustLocalUrls(html, resourceVersion);
+        }
 
         String styledHtml = getStyledHtml(html, currentFile, preferences, false, markdown);
         lastHtml = styledHtml;

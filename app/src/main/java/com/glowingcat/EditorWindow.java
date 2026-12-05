@@ -1125,7 +1125,12 @@ public class EditorWindow {
             reloadButton.setContentAreaFilled(true);
             reloadButton.setOpaque(true);
             reloadButton.setBackground(preferences.getButtonHighlightColorObj());
-            previewPanel.forceFullReload();
+            // Shift-click also re-reads linked .css, .js and image files from disk
+            if ((e.getModifiers() & java.awt.event.ActionEvent.SHIFT_MASK) != 0) {
+                previewPanel.reloadLinkedResources();
+            } else {
+                previewPanel.forceFullReload();
+            }
             previewPanel.updatePreview(editorPane.getText(), currentFile, preferences);
             // Unhighlight after a short delay
             javax.swing.Timer unhighlight = new javax.swing.Timer(300, ev -> {
