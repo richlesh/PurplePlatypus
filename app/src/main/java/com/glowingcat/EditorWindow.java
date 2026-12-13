@@ -197,6 +197,12 @@ public class EditorWindow {
 
             @Override
             public void windowActivated(WindowEvent e) {
+                // On macOS the native menu bar can stay bound to another window
+                // (or to a dialog that just closed), so accelerators such as Cmd+B
+                // flash a menu but do nothing. Re-bind it on every activation.
+                SwingUtilities.invokeLater(() -> {
+                    if (frame.isActive()) refreshMenuBar();
+                });
                 checkFileChangedOnDisk();
             }
 
@@ -290,6 +296,16 @@ public class EditorWindow {
             return new JTextArea();
         }
         return editorPane;
+    }
+
+    /** After a helper dialog closes: re-bind the menu bar, raise the window, focus the editor. */
+    private void restoreMainWindow() {
+        SwingUtilities.invokeLater(() -> {
+            refreshMenuBar();
+            frame.toFront();
+            frame.requestFocus();
+            editorPane.requestFocus();
+        });
     }
 
     /** Re-installs this window's menu bar so the native (macOS) menu bar is rebuilt. */
@@ -917,6 +933,34 @@ public class EditorWindow {
         menuBar.add(helpMenu);
 
         frame.setJMenuBar(menuBar);
+
+        // Also handle the Markdown menu accelerators from Swing. The native macOS
+        // menu bar sometimes stops delivering them (menu flashes, nothing happens)
+        // after a helper dialog closes; a Swing binding on this window always
+        // reaches this window's editor.
+        for (int i = 0; i < markdownMenu.getItemCount(); i++) {
+            JMenuItem item = markdownMenu.getItem(i);
+            if (item == null || item.getAccelerator() == null) continue;
+            // Swing and the native menu may both deliver one key press; run the
+            // item's action only once per press.
+            final java.awt.event.ActionListener[] originals = item.getActionListeners();
+            for (java.awt.event.ActionListener l : originals) item.removeActionListener(l);
+            final long[] lastRun = {0L};
+            item.addActionListener(ev -> {
+                long now = System.nanoTime();
+                if (now - lastRun[0] < 250_000_000L) return;
+                lastRun[0] = now;
+                for (java.awt.event.ActionListener l : originals) l.actionPerformed(ev);
+            });
+            String actionKey = "markdownAccel" + i;
+            frame.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                    .put(item.getAccelerator(), actionKey);
+            frame.getRootPane().getActionMap().put(actionKey, new AbstractAction() {
+                @Override public void actionPerformed(java.awt.event.ActionEvent e) {
+                    if (item.isEnabled()) item.doClick(0);
+                }
+            });
+        }
 
         // Enable/disable formatting items based on selection
         editorPane.addCaretListener(e -> {
@@ -2115,11 +2159,16 @@ public class EditorWindow {
                 for (LinkValidator.MarkdownLink link : webLinks) {
                     if (isCancelled()) break;
                     publish(done);
-                    boolean ok = LinkValidator.isWebLinkReachable(link.target, 8000);
-                    if (!ok && !isCancelled()) {
+                    LinkValidator.WebStatus ws = LinkValidator.checkWebLink(link.target, 8000);
+                    if (ws != LinkValidator.WebStatus.OK && !isCancelled()) {
+                        String reasonKey = switch (ws) {
+                            case BLOCKED_CLOUDFLARE -> "validateLinks.reason.cloudflare";
+                            case BLOCKED_AKAMAI -> "validateLinks.reason.akamai";
+                            default -> "validateLinks.reason.unreachable";
+                        };
                         broken.add(new BrokenLink(link.line, link.offset,
                                 Messages.get("validateLinks.kind.web"), link.text, link.target,
-                                Messages.get("validateLinks.reason.unreachable")));
+                                Messages.get(reasonKey)));
                     }
                     done++;
                     publish(done);
@@ -2141,9 +2190,9 @@ public class EditorWindow {
                     // Sort broken links by document position for stable display.
                     broken.sort(java.util.Comparator.comparingInt(b -> b.offset));
                     showValidateLinksResults(broken, links.size());
+                } else {
+                    restoreMainWindow();
                 }
-                frame.toFront();
-                editorPane.requestFocusInWindow();
             }
         };
 
@@ -2177,8 +2226,7 @@ public class EditorWindow {
         d.getRootPane().setDefaultButton(ok);
         d.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosed(java.awt.event.WindowEvent e) {
-                frame.toFront();
-                editorPane.requestFocusInWindow();
+                restoreMainWindow();
             }
         });
         d.pack();
@@ -2247,8 +2295,7 @@ public class EditorWindow {
         closeBtn.addActionListener(e -> dialog.dispose());
         dialog.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosed(java.awt.event.WindowEvent e) {
-                frame.toFront();
-                editorPane.requestFocusInWindow();
+                restoreMainWindow();
             }
         });
 
@@ -5144,6 +5191,22 @@ public class EditorWindow {
         if (LinkValidator.isHtmlFile(resolved.getName())) {
             try {
                 java.awt.Desktop.getDesktop().browse(resolved.toURI());
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(frame,
+                    Messages.get("msg.linkFileNotFound", resolved.getPath()),
+                    Messages.get("menu.file.open"), JOptionPane.WARNING_MESSAGE);
+            }
+            return;
+        }
+
+        // Any other kind of file (.asc, .pdf, images, ...): open with the system's
+        // default application instead of loading it into the editor.
+        String lowerName = resolved.getName().toLowerCase();
+        boolean editable = LinkValidator.isMarkdownFile(lowerName) || lowerName.endsWith(".txt")
+                || lowerName.endsWith(".textbundle") || lowerName.endsWith(".textpack");
+        if (!editable) {
+            try {
+                java.awt.Desktop.getDesktop().open(resolved);
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(frame,
                     Messages.get("msg.linkFileNotFound", resolved.getPath()),

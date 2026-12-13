@@ -320,6 +320,26 @@ public final class LinkValidator {
      * @return true if the server responded and the page appears to exist
      */
     public static boolean isWebLinkReachable(String url, int timeoutMillis) {
+        return checkWebLink(url, timeoutMillis) == WebStatus.OK;
+    }
+
+    /** Outcome of a web link check. */
+    public enum WebStatus {
+        /** The server responded and the page appears to exist. */
+        OK,
+        /** Unreachable or an error status. */
+        UNREACHABLE,
+        /** A 403 from Cloudflare; may be a false positive (bot protection). */
+        BLOCKED_CLOUDFLARE,
+        /** A 403 from Akamai; may be a false positive (bot protection). */
+        BLOCKED_AKAMAI
+    }
+
+    /**
+     * Like {@link #isWebLinkReachable} but reports why a link failed, so a
+     * 403 from a bot-blocking CDN can be labeled as a possible false positive.
+     */
+    public static WebStatus checkWebLink(String url, int timeoutMillis) {
         java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
                 .connectTimeout(java.time.Duration.ofMillis(timeoutMillis))
                 .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
@@ -329,7 +349,7 @@ public final class LinkValidator {
                     request(url, timeoutMillis).method("HEAD",
                             java.net.http.HttpRequest.BodyPublishers.noBody()).build(),
                     java.net.http.HttpResponse.BodyHandlers.discarding());
-            if (statusReachable(head)) return true;
+            if (statusReachable(head)) return WebStatus.OK;
         } catch (Exception e) {
             // fall through to GET
         }
@@ -337,10 +357,21 @@ public final class LinkValidator {
             java.net.http.HttpResponse<Void> get = client.send(
                     request(url, timeoutMillis).header("Range", "bytes=0-0").GET().build(),
                     java.net.http.HttpResponse.BodyHandlers.discarding());
-            return statusReachable(get);
+            if (statusReachable(get)) return WebStatus.OK;
+            return classifyFailure(get);
         } catch (Exception e) {
-            return false;
+            return WebStatus.UNREACHABLE;
         }
+    }
+
+    private static WebStatus classifyFailure(java.net.http.HttpResponse<?> r) {
+        if (r.statusCode() != 403) return WebStatus.UNREACHABLE;
+        String server = r.headers().firstValue("server").orElse("").toLowerCase();
+        if (server.contains("cloudflare") || r.headers().firstValue("cf-mitigated").isPresent()) {
+            return WebStatus.BLOCKED_CLOUDFLARE;
+        }
+        if (server.startsWith("akamai")) return WebStatus.BLOCKED_AKAMAI;
+        return WebStatus.UNREACHABLE;
     }
 
     private static java.net.http.HttpRequest.Builder request(String url, int timeoutMillis) {

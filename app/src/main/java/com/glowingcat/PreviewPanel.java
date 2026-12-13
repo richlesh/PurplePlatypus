@@ -215,7 +215,7 @@ public class PreviewPanel extends JPanel {
                     if (anchorNavigationCallback != null) {
                         anchorNavigationCallback.accept(desc.substring(1));
                     }
-                } else if (desc != null && desc.matches("(?i)^[^:]*\\.(md|markdown|html?)(#.*)?$")) {
+                } else if (desc != null && desc.matches("^(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!//).+")) {
                     // GitHub-style relative Markdown (or .html with .md fallback) link
                     if (mdLinkNavigationCallback != null) {
                         mdLinkNavigationCallback.accept(desc);
@@ -641,7 +641,7 @@ public class PreviewPanel extends JPanel {
             sb.append("  } else if(raw && raw.startsWith('#')) {");
             sb.append("    e.preventDefault();");
             sb.append("    if(window.java) window.java.navigateToAnchor(raw.substring(1));");
-            sb.append("  } else if(raw && /^[^:]*\\.(md|markdown|html?)(#.*)?$/i.test(raw)) {");
+            sb.append("  } else if(raw && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw) && !raw.startsWith('//')) {");
             sb.append("    e.preventDefault();");
             sb.append("    if(window.java) window.java.openMarkdownLink(raw);");
             sb.append("  }");
