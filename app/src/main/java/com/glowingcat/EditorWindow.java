@@ -201,7 +201,9 @@ public class EditorWindow {
                 // (or to a dialog that just closed), so accelerators such as Cmd+B
                 // flash a menu but do nothing. Re-bind it on every activation.
                 SwingUtilities.invokeLater(() -> {
-                    if (frame.isActive()) refreshMenuBar();
+                    if (!frame.isActive()) return;
+                    refreshMenuBar();
+                    ensureFocusInThisWindow();
                 });
                 checkFileChangedOnDisk();
             }
@@ -229,13 +231,17 @@ public class EditorWindow {
                     // On macOS the screen menu bar can lose everything but the
                     // application menu when the active window closes. Re-attach the
                     // next window's menu bar after the close has fully settled.
+                    // Don't override the window macOS already brought forward;
+                    // only pick one when no editor window is active.
                     SwingUtilities.invokeLater(() -> {
+                        EditorWindow active = activeInstance();
+                        if (active != null) {
+                            active.refreshMenuBar();
+                            return;
+                        }
                         for (EditorWindow instance : openInstances) {
                             if (instance.frame.isDisplayable()) {
-                                instance.refreshMenuBar();
-                                instance.frame.toFront();
-                                instance.frame.requestFocus();
-                                instance.editorPane.requestFocusInWindow();
+                                activateWindow(instance);
                                 break;
                             }
                         }
@@ -273,7 +279,6 @@ public class EditorWindow {
 
         frame.setVisible(true);
         frame.toFront();
-        frame.requestFocus();
         editorPane.requestFocusInWindow();
     }
 
@@ -301,11 +306,45 @@ public class EditorWindow {
     /** After a helper dialog closes: re-bind the menu bar, raise the window, focus the editor. */
     private void restoreMainWindow() {
         SwingUtilities.invokeLater(() -> {
-            refreshMenuBar();
-            frame.toFront();
-            frame.requestFocus();
-            editorPane.requestFocus();
+            EditorWindow active = activeInstance();
+            if (active != null && active != this) return; // user switched windows
+            activateWindow(this);
         });
+    }
+
+    /** Returns the editor window whose frame is currently active, or null. */
+    private static EditorWindow activeInstance() {
+        Window active = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+        for (EditorWindow w : openInstances) {
+            if (w.frame == active) return w;
+        }
+        return null;
+    }
+
+    /**
+     * Brings a window to the front and puts keyboard focus in it. Uses
+     * toFront() plus requestFocusInWindow() only: calling requestFocus() on a
+     * component of a window that isn't front can leave Java's focus in that
+     * window while macOS shows another one in front, which sends keystrokes
+     * and menu commands to the wrong window.
+     */
+    private static void activateWindow(EditorWindow w) {
+        w.frame.setState(java.awt.Frame.NORMAL);
+        w.frame.toFront();
+        w.refreshMenuBar();
+        w.ensureFocusInThisWindow();
+    }
+
+    /** If keyboard focus is not inside this frame, move it to the last focused component (or the editor). */
+    private void ensureFocusInThisWindow() {
+        Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        if (owner != null && SwingUtilities.getWindowAncestor(owner) == frame) return;
+        Component recent = frame.getMostRecentFocusOwner();
+        if (recent != null && recent.isShowing()) {
+            recent.requestFocusInWindow();
+        } else {
+            editorPane.requestFocusInWindow();
+        }
     }
 
     /** Re-installs this window's menu bar so the native (macOS) menu bar is rebuilt. */
@@ -785,8 +824,7 @@ public class EditorWindow {
                     if (idx >= 0 && openInstances.size() > 1) {
                         int prev = (idx - 1 + openInstances.size()) % openInstances.size();
                         EditorWindow target = openInstances.get(prev);
-                        target.frame.toFront();
-                        target.frame.requestFocus();
+                        activateWindow(target);
                     }
                 });
                 previousItem.setEnabled(openInstances.size() > 1);
@@ -799,8 +837,7 @@ public class EditorWindow {
                     if (idx >= 0 && openInstances.size() > 1) {
                         int next = (idx + 1) % openInstances.size();
                         EditorWindow target = openInstances.get(next);
-                        target.frame.toFront();
-                        target.frame.requestFocus();
+                        activateWindow(target);
                     }
                 });
                 nextItem.setEnabled(openInstances.size() > 1);
@@ -818,8 +855,7 @@ public class EditorWindow {
                         x += 30;
                         y += 30;
                     }
-                    frame.toFront();
-                    frame.requestFocus();
+                    activateWindow(EditorWindow.this);
                 });
                 cascadeItem.setEnabled(openInstances.size() > 1);
                 windowMenu.add(cascadeItem);
@@ -856,10 +892,7 @@ public class EditorWindow {
                     String title = instance.frame.getTitle();
                     JCheckBoxMenuItem windowItem = new JCheckBoxMenuItem(title);
                     windowItem.setSelected(instance == EditorWindow.this && frame.isFocused());
-                    windowItem.addActionListener(ev -> {
-                        instance.frame.toFront();
-                        instance.frame.requestFocus();
-                    });
+                    windowItem.addActionListener(ev -> activateWindow(instance));
                     windowMenu.add(windowItem);
                 }
             }
@@ -1756,9 +1789,7 @@ public class EditorWindow {
         // Check if file is already open in another window — bring it to front
         for (EditorWindow w : openInstances) {
             if (w.currentFile != null && w.currentFile.getAbsolutePath().equals(file.getAbsolutePath())) {
-                w.frame.toFront();
-                w.frame.setState(java.awt.Frame.NORMAL);
-                w.frame.requestFocus();
+                activateWindow(w);
                 return;
             }
         }
