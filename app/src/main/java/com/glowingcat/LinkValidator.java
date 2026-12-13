@@ -356,12 +356,9 @@ public final class LinkValidator {
 
     private static boolean statusReachable(java.net.http.HttpResponse<?> r) {
         int status = r.statusCode();
-        // AWS WAF answers non-browser clients with an empty 202 plus
-        // "x-amzn-waf-action: challenge"/"captcha". The real page was never
-        // served (a browser may then get a 403), so don't count it as reachable.
-        if (r.headers().firstValue("x-amzn-waf-action").isPresent() && status < 400) {
-            return false;
-        }
+        // Note: AWS WAF answers non-browser clients with an empty 202 plus
+        // "x-amzn-waf-action: challenge". Browsers solve that challenge and reach
+        // the page, so a 202 counts as reachable like any other non-error status.
         if (status < 400) return true;
         if (status == 401 || status == 429) return true;
         return false; // including every 403, even Cloudflare/Akamai bot blocks
