@@ -2018,9 +2018,7 @@ public class EditorWindow {
         final String content = editorPane.getText();
         final java.util.List<LinkValidator.MarkdownLink> links = LinkValidator.extractLinks(content);
         if (links.isEmpty()) {
-            JOptionPane.showMessageDialog(frame,
-                    Messages.get("msg.validateLinks.none"),
-                    Messages.get("menu.edit.validateLinks"), JOptionPane.INFORMATION_MESSAGE);
+            showValidateLinksMessage(Messages.get("msg.validateLinks.none"));
             return;
         }
 
@@ -2046,6 +2044,10 @@ public class EditorWindow {
                         broken.add(new BrokenLink(link.line, link.offset,
                                 Messages.get("validateLinks.kind.file"), link.text, link.target,
                                 Messages.get("validateLinks.reason.fileMissing")));
+                    } else if (LinkValidator.hasCaseMismatch(f)) {
+                        broken.add(new BrokenLink(link.line, link.offset,
+                                Messages.get("validateLinks.kind.file"), link.text, link.target,
+                                Messages.get("validateLinks.reason.caseMismatch")));
                     } else if (link.fragment != null && !link.fragment.isEmpty()
                             && LinkValidator.isMarkdownFile(f.getName())) {
                         // Cross-file #ref against a Markdown target (direct .md link
@@ -2071,7 +2073,7 @@ public class EditorWindow {
 
         // Second pass: validate web links off the EDT with a progress dialog.
         final JDialog progress = new JDialog(frame,
-                Messages.get("validateLinks.checkingTitle"), true);
+                Messages.get("validateLinks.checkingTitle"), false);
         final JProgressBar bar = new JProgressBar(0, webLinks.size());
         bar.setStringPainted(true);
         final JLabel status = new JLabel(" ");
@@ -2117,16 +2119,53 @@ public class EditorWindow {
             @Override
             protected void done() {
                 progress.dispose();
-                if (isCancelled()) return;
-                // Sort broken links by document position for stable display.
-                broken.sort(java.util.Comparator.comparingInt(b -> b.offset));
-                showValidateLinksResults(broken, links.size());
+                if (!isCancelled()) {
+                    // Sort broken links by document position for stable display.
+                    broken.sort(java.util.Comparator.comparingInt(b -> b.offset));
+                    showValidateLinksResults(broken, links.size());
+                }
+                frame.toFront();
+                editorPane.requestFocusInWindow();
             }
         };
 
         cancelBtn.addActionListener(e -> worker.cancel(true));
+        progress.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        progress.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosing(java.awt.event.WindowEvent e) { worker.cancel(true); }
+        });
         worker.execute();
-        progress.setVisible(true); // modal; returns when disposed in done()/cancel
+        // Non-modal on purpose: a modal dialog's nested event loop left the main
+        // window unable to take focus after it closed.
+        progress.setVisible(true);
+    }
+
+    /**
+     * Shows a simple non-modal message for Validate Links. A modal JOptionPane
+     * opened right after the (just disposed) progress dialog left the macOS
+     * menu bar disabled once it was dismissed.
+     */
+    private void showValidateLinksMessage(String message) {
+        JDialog d = new JDialog(frame, Messages.get("menu.edit.validateLinks"), false);
+        JButton ok = new JButton(UIManager.getString("OptionPane.okButtonText"));
+        ok.addActionListener(e -> d.dispose());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttons.add(ok);
+        JPanel main = new JPanel(new BorderLayout(8, 12));
+        main.setBorder(BorderFactory.createEmptyBorder(16, 16, 10, 16));
+        main.add(new JLabel(message), BorderLayout.CENTER);
+        main.add(buttons, BorderLayout.SOUTH);
+        d.setContentPane(main);
+        d.getRootPane().setDefaultButton(ok);
+        d.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosed(java.awt.event.WindowEvent e) {
+                frame.toFront();
+                editorPane.requestFocusInWindow();
+            }
+        });
+        d.pack();
+        d.setLocationRelativeTo(frame);
+        d.setVisible(true);
     }
 
     /**
@@ -2138,9 +2177,7 @@ public class EditorWindow {
      */
     private void showValidateLinksResults(java.util.List<BrokenLink> broken, int totalLinks) {
         if (broken.isEmpty()) {
-            JOptionPane.showMessageDialog(frame,
-                    Messages.get("msg.validateLinks.allOk", totalLinks),
-                    Messages.get("menu.edit.validateLinks"), JOptionPane.INFORMATION_MESSAGE);
+            showValidateLinksMessage(Messages.get("msg.validateLinks.allOk", totalLinks));
             return;
         }
 
@@ -2190,6 +2227,12 @@ public class EditorWindow {
         goToBtn.addActionListener(e -> jumpToSelectedBrokenLink(table, broken));
         JButton closeBtn = new JButton(Messages.get("dialog.table.cancel"));
         closeBtn.addActionListener(e -> dialog.dispose());
+        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosed(java.awt.event.WindowEvent e) {
+                frame.toFront();
+                editorPane.requestFocusInWindow();
+            }
+        });
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         buttons.add(goToBtn);
@@ -2202,6 +2245,8 @@ public class EditorWindow {
         dialog.setContentPane(main);
         dialog.setSize(760, 360);
         dialog.setLocationRelativeTo(frame);
+        // Floating, non-modal tool window: stays above the editor but never blocks it.
+        dialog.setModalityType(java.awt.Dialog.ModalityType.MODELESS);
         dialog.setVisible(true);
     }
 
@@ -2214,6 +2259,7 @@ public class EditorWindow {
         int offset = broken.get(modelRow).offset;
         offset = Math.max(0, Math.min(offset, editorPane.getDocument().getLength()));
         editorPane.setCaretPosition(offset);
+        frame.toFront();
         editorPane.requestFocusInWindow();
         scrollEditorToCaret();
     }

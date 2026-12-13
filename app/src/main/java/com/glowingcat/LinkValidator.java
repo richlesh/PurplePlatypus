@@ -206,6 +206,33 @@ public final class LinkValidator {
         return f;
     }
 
+    /**
+     * Returns true if the file exists but one or more path components differ in
+     * case from the name actually stored on disk (only detectable on
+     * case-insensitive file systems; elsewhere a mismatch means "not found").
+     * Components whose directory cannot be listed are assumed to match.
+     */
+    public static boolean hasCaseMismatch(File file) {
+        if (file == null) return false;
+        File abs = file.getAbsoluteFile().toPath().normalize().toFile();
+        while (abs != null && abs.getParentFile() != null) {
+            File parent = abs.getParentFile();
+            String[] names = parent.list();
+            if (names != null) {
+                String want = abs.getName();
+                boolean exact = false;
+                boolean ignoreCase = false;
+                for (String n : names) {
+                    if (n.equals(want)) { exact = true; break; }
+                    if (n.equalsIgnoreCase(want)) ignoreCase = true;
+                }
+                if (!exact && ignoreCase) return true;
+            }
+            abs = parent;
+        }
+        return false;
+    }
+
     /** Returns true if the given path looks like an HTML file by extension. */
     public static boolean isHtmlFile(String path) {
         if (path == null) return false;
@@ -274,14 +301,21 @@ public final class LinkValidator {
         return lower.endsWith(".md") || lower.endsWith(".markdown");
     }
 
+    private static final String BROWSER_UA =
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+            + "(KHTML, like Gecko) Chrome/124.0 Safari/537.36 PurplePlatypus-LinkValidator";
+
     /**
      * Performs a lightweight reachability check for a web URL. Must be called off
-     * the EDT. Tries an HTTP HEAD request (falling back to GET) and treats any
-     * response with status &lt; 400 as reachable. Network/timeout errors return false.
+     * the EDT. Tries an HTTP HEAD request, then a ranged GET if HEAD is refused or
+     * reports an error. A status below 400 is reachable. A server that answered
+     * with a bot-protection challenge (Cloudflare {@code Cf-Mitigated: challenge}),
+     * 401, or 429 is also treated as reachable: it exists, it just won't serve a
+     * non-browser client. Network/timeout errors return false.
      *
      * @param url            the web URL to check
      * @param timeoutMillis  per-request timeout
-     * @return true if the server responded with a non-error status
+     * @return true if the server responded and the page appears to exist
      */
     public static boolean isWebLinkReachable(String url, int timeoutMillis) {
         java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
@@ -289,40 +323,40 @@ public final class LinkValidator {
                 .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
                 .build();
         try {
-            java.net.http.HttpRequest head = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create(url))
-                    .timeout(java.time.Duration.ofMillis(timeoutMillis))
-                    .method("HEAD", java.net.http.HttpRequest.BodyPublishers.noBody())
-                    .header("User-Agent", "PurplePlatypus-LinkValidator")
-                    .build();
-            int status = client.send(head,
-                    java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode();
-            if (status == 405 || status == 403 || status == 501) {
-                // Some servers reject HEAD; retry with a ranged GET.
-                return getReachable(client, url, timeoutMillis);
-            }
-            return status < 400;
+            java.net.http.HttpResponse<Void> head = client.send(
+                    request(url, timeoutMillis).method("HEAD",
+                            java.net.http.HttpRequest.BodyPublishers.noBody()).build(),
+                    java.net.http.HttpResponse.BodyHandlers.discarding());
+            if (statusReachable(head)) return true;
         } catch (Exception e) {
-            // HEAD failed outright — try GET before giving up.
-            try {
-                return getReachable(client, url, timeoutMillis);
-            } catch (Exception e2) {
-                return false;
-            }
+            // fall through to GET
+        }
+        try {
+            java.net.http.HttpResponse<Void> get = client.send(
+                    request(url, timeoutMillis).header("Range", "bytes=0-0").GET().build(),
+                    java.net.http.HttpResponse.BodyHandlers.discarding());
+            return statusReachable(get);
+        } catch (Exception e) {
+            return false;
         }
     }
 
-    private static boolean getReachable(java.net.http.HttpClient client, String url, int timeoutMillis)
-            throws Exception {
-        java.net.http.HttpRequest get = java.net.http.HttpRequest.newBuilder()
+    private static java.net.http.HttpRequest.Builder request(String url, int timeoutMillis) {
+        return java.net.http.HttpRequest.newBuilder()
                 .uri(java.net.URI.create(url))
                 .timeout(java.time.Duration.ofMillis(timeoutMillis))
-                .header("User-Agent", "PurplePlatypus-LinkValidator")
-                .header("Range", "bytes=0-0")
-                .GET()
-                .build();
-        int status = client.send(get,
-                java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode();
-        return status < 400;
+                .header("User-Agent", BROWSER_UA)
+                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                .header("Accept-Language", "en-US,en;q=0.9")
+                // Some CDNs (e.g. Akamai) return 403 to clients that omit this header.
+                .header("Accept-Encoding", "gzip, deflate");
+    }
+
+    private static boolean statusReachable(java.net.http.HttpResponse<?> r) {
+        int status = r.statusCode();
+        if (status < 400) return true;
+        if (status == 401 || status == 429) return true;
+        return status == 403 && r.headers().firstValue("cf-mitigated")
+                .map(v -> v.equalsIgnoreCase("challenge")).orElse(false);
     }
 }
