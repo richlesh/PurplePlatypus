@@ -70,6 +70,12 @@ public class FixedMarkdownTokenMaker extends MarkdownTokenMaker {
         if (lineEndIndex >= 0 && end > lineEndIndex) {
             end = lineEndIndex;
         }
+        if (tokenType < 0) {
+            // Zero-length end-of-line token carrying the multi-line state (e.g.
+            // "inside a fenced code block"). Must reach the base class intact.
+            super.addToken(array, start, end, tokenType, startOffset);
+            return;
+        }
         if (end < start) {
             return;
         }

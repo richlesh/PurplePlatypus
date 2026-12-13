@@ -170,6 +170,8 @@ public class EditorWindow {
     /** Most recent preview scroll ratio reported by the preview pane. */
     private double lastPreviewScrollRatio = 0.0;
     private JMenuItem goBackItem;
+    /** This window's menu bar, kept so it can be re-attached after another window closes. */
+    private JMenuBar frameMenuBar;
     private JLabel statsLabel;
 
     /** Shared preferences instance across all windows. */
@@ -218,13 +220,20 @@ public class EditorWindow {
                 if (windowCount.decrementAndGet() == 0) {
                     System.exit(0);
                 } else {
-                    for (EditorWindow instance : openInstances) {
-                        if (instance.frame.isDisplayable()) {
-                            instance.frame.toFront();
-                            instance.frame.requestFocus();
-                            break;
+                    // On macOS the screen menu bar can lose everything but the
+                    // application menu when the active window closes. Re-attach the
+                    // next window's menu bar after the close has fully settled.
+                    SwingUtilities.invokeLater(() -> {
+                        for (EditorWindow instance : openInstances) {
+                            if (instance.frame.isDisplayable()) {
+                                instance.refreshMenuBar();
+                                instance.frame.toFront();
+                                instance.frame.requestFocus();
+                                instance.editorPane.requestFocusInWindow();
+                                break;
+                            }
                         }
-                    }
+                    });
                 }
             }
         });
@@ -283,8 +292,17 @@ public class EditorWindow {
         return editorPane;
     }
 
+    /** Re-installs this window's menu bar so the native (macOS) menu bar is rebuilt. */
+    private void refreshMenuBar() {
+        if (frameMenuBar == null) return;
+        frame.setJMenuBar(null);
+        frame.setJMenuBar(frameMenuBar);
+        frame.revalidate();
+    }
+
     private void buildMenuBar() {
         JMenuBar menuBar = new JMenuBar();
+        this.frameMenuBar = menuBar;
         int shortcutMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
 
         // On non-macOS, add a "PurplePlatypus" application menu with About, Preferences, License Key, Quit

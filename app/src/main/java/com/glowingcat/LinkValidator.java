@@ -308,10 +308,12 @@ public final class LinkValidator {
     /**
      * Performs a lightweight reachability check for a web URL. Must be called off
      * the EDT. Tries an HTTP HEAD request, then a ranged GET if HEAD is refused or
-     * reports an error. A status below 400 is reachable. A server that answered
-     * with a bot-protection challenge (Cloudflare {@code Cf-Mitigated: challenge}),
-     * 401, or 429 is also treated as reachable: it exists, it just won't serve a
-     * non-browser client. Network/timeout errors return false.
+     * reports an error. A status below 400 is reachable. 401 and 429 are also
+     * treated as reachable: the server exists, it just won't serve this request.
+     * Any other 4xx/5xx status, including every 403, is reported as unreachable.
+     * Note: a 403 can be a false positive, since CDNs with bot protection
+     * (Cloudflare, Akamai) reject non-browser clients even for pages that load
+     * fine in a browser. Network/timeout errors return false.
      *
      * @param url            the web URL to check
      * @param timeoutMillis  per-request timeout
@@ -354,9 +356,14 @@ public final class LinkValidator {
 
     private static boolean statusReachable(java.net.http.HttpResponse<?> r) {
         int status = r.statusCode();
+        // AWS WAF answers non-browser clients with an empty 202 plus
+        // "x-amzn-waf-action: challenge"/"captcha". The real page was never
+        // served (a browser may then get a 403), so don't count it as reachable.
+        if (r.headers().firstValue("x-amzn-waf-action").isPresent() && status < 400) {
+            return false;
+        }
         if (status < 400) return true;
         if (status == 401 || status == 429) return true;
-        return status == 403 && r.headers().firstValue("cf-mitigated")
-                .map(v -> v.equalsIgnoreCase("challenge")).orElse(false);
+        return false; // including every 403, even Cloudflare/Akamai bot blocks
     }
 }
