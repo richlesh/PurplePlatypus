@@ -3,6 +3,7 @@
  */
 package com.glowingcat;
 
+import org.fife.ui.rsyntaxtextarea.Token;
 import org.fife.ui.rsyntaxtextarea.modes.MarkdownTokenMaker;
 
 /**
@@ -46,6 +47,10 @@ import org.fife.ui.rsyntaxtextarea.modes.MarkdownTokenMaker;
  * trims (or drops) any token that starts at or before the end of the token that
  * was just added, so no character is covered by two consecutive tokens and each
  * character is painted exactly once.
+ *
+ * <p>It also draws fenced code blocks (<code>```</code>) as plain text. The stock
+ * tokenizer colors them as preprocessor/variable tokens; syntax highlighting of
+ * code belongs in the preview, not the editor.
  */
 public class FixedMarkdownTokenMaker extends MarkdownTokenMaker {
 
@@ -53,6 +58,8 @@ public class FixedMarkdownTokenMaker extends MarkdownTokenMaker {
     private int lastTokenEnd = -1;
     /** Last valid array index for the line currently being scanned, or -1. */
     private int lineEndIndex = -1;
+    /** True while the tokens being added belong to a fenced code block. */
+    private boolean inFence;
 
     @Override
     public void addToken(char[] array, int start, int end, int tokenType, int startOffset) {
@@ -79,8 +86,33 @@ public class FixedMarkdownTokenMaker extends MarkdownTokenMaker {
             start = newStart;
             startOffset += delta;
         }
+        tokenType = plainIfFenced(array, start, end, tokenType);
         super.addToken(array, start, end, tokenType, startOffset);
         lastTokenEnd = end;
+    }
+
+    /**
+     * Returns {@code IDENTIFIER} (plain text) for tokens that belong to a fenced
+     * code block, tracking fence state across the tokens of a line.
+     */
+    private int plainIfFenced(char[] array, int start, int end, int tokenType) {
+        if (tokenType != Token.PREPROCESSOR && tokenType != Token.VARIABLE) {
+            return tokenType;
+        }
+        int len = end - start + 1;
+        boolean startsFence = len >= 3 && array[start] == '`'
+                && array[start + 1] == '`' && array[start + 2] == '`';
+        if (!inFence && !startsFence) {
+            return tokenType; // inline `code` etc.
+        }
+        boolean closes = len >= 3 && array[end] == '`' && array[end - 1] == '`'
+                && array[end - 2] == '`' && (inFence || len >= 6);
+        if (closes) {
+            inFence = false;
+        } else if (startsFence && !inFence && len == 3) {
+            inFence = true; // opening fence followed by a language / content
+        }
+        return Token.IDENTIFIER;
     }
 
     @Override
@@ -88,6 +120,7 @@ public class FixedMarkdownTokenMaker extends MarkdownTokenMaker {
             javax.swing.text.Segment text, int initialTokenType, int startOffset) {
         // Reset per-line overlap tracking before the superclass scans the line.
         lastTokenEnd = -1;
+        inFence = initialTokenType == INTERNAL_IN_SYNTAX_HIGHLIGHTING;
         // Last valid index of the backing char array for this line.
         lineEndIndex = text.offset + text.count - 1;
         return super.getTokenList(text, initialTokenType, startOffset);
