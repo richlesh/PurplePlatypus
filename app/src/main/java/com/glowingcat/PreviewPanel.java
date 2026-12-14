@@ -935,6 +935,14 @@ public class PreviewPanel extends JPanel {
         }
 
         /**
+         * Called from lightbox.js when the user clicks Download. {@code kind} is {@code "url"}
+         * (data is the image's URL) or {@code "svg"} (data is a Mermaid diagram's SVG markup).
+         */
+        public void saveImage(String kind, String data, String suggestedName) {
+            com.glowingcat.aichat.LightboxSaver.save(PreviewPanel.this, kind, data, suggestedName);
+        }
+
+        /**
          * Called from JavaScript when the user clicks an internal anchor link.
          */
         public void navigateToAnchor(String anchor) {
