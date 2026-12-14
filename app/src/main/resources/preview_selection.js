@@ -108,6 +108,16 @@
         // Figure captions duplicate the image alt text; the converter treats an unknown
         // <figure> as inline content, so make it a paragraph to keep it a block.
         each('figcaption', function (el) { el.parentNode.removeChild(el); });
+        each('.pp-caption', function (el) { el.parentNode.removeChild(el); });
+        // A row of figures came from one paragraph of images on consecutive lines
+        each('div.figure-row', function (el) {
+            var p = document.createElement('p');
+            toArray(el.children).forEach(function (fig, i) {
+                if (i > 0) p.appendChild(token('\n'));
+                while (fig.firstChild) p.appendChild(fig.firstChild);
+            });
+            replace(el, p);
+        });
         each('figure', function (el) {
             var p = document.createElement('p');
             while (el.firstChild) p.appendChild(el.firstChild);

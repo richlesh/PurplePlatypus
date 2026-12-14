@@ -2621,6 +2621,13 @@ public class EditorWindow {
         String lineEnding = content.contains("\r\n") ? "\r\n" : "\n";
         String[] lines = content.split("\r?\n", -1);
 
+        // Renumber numbered headings (## 1. …, ### 1.1 …) to match their order, updating
+        // links to their anchors; the TOC below is then built from the new numbers.
+        HeadingNumbering.Result renumbered = HeadingNumbering.renumber(lines, tocHeading);
+        if (renumbered.changed()) {
+            lines = renumbered.lines();
+            content = String.join(lineEnding, lines);
+        }
         // Collect headings (level 2 through maxLevel), skipping the TOC section itself
         java.util.List<int[]> headings = new java.util.ArrayList<>(); // [level, lineIndex]
         java.util.List<String> headingTexts = new java.util.ArrayList<>();
@@ -2655,17 +2662,13 @@ public class EditorWindow {
         for (int i = 0; i < headings.size(); i++) {
             int level = headings.get(i)[0];
             String text = headingTexts.get(i);
-            // Generate slug matching HeadingAnchorExtension
-            String slug = text.toLowerCase()
-                    .replaceAll("[^\\p{L}\\p{N}\\s-]", "")
-                    .trim()
-                    .replaceAll("\\s+", "-");
             // Indentation: level 2 = no indent, level 3 = 1 indent, etc.
             int indent = level - 2;
             for (int j = 0; j < indent; j++) {
                 toc.append("    ");
             }
-            toc.append("- [").append(text).append("](#").append(slug).append(")").append(lineEnding);
+            // Numbered H2s become an ordered list; numbered H3+ show their legal number
+            toc.append(HeadingNumbering.tocItem(level, text)).append(lineEnding);
         }
         toc.append(lineEnding).append("---").append(lineEnding).append(lineEnding); // Blank line, horizontal rule, blank line after TOC
 
@@ -4226,16 +4229,22 @@ public class EditorWindow {
         org.commonmark.parser.Parser parser = org.commonmark.parser.Parser.builder().extensions(extensions).build();
         org.commonmark.renderer.html.HtmlRenderer renderer = org.commonmark.renderer.html.HtmlRenderer.builder()
                 .extensions(extensions)
-                .nodeRendererFactory(new FigureNodeRenderer.Factory())
+                .nodeRendererFactory(new FigureNodeRenderer.Factory(
+                        () -> currentFile != null ? currentFile.getParentFile() : null))
+                .attributeProviderFactory(FigureNodeRenderer.AltAttributeProvider.FACTORY)
                 .build();
         // Apply GFM extras (emoji shortcodes, ~sub~ / ^sup^) before parsing.
         markdown = com.glowingcat.aichat.MarkdownExtras.preprocessMarkdown(markdown);
+        markdown = com.glowingcat.aichat.MarkdownExtras.protectEscapedDollars(markdown);
 
         org.commonmark.node.Node document = parser.parse(markdown);
         String html = renderer.render(document);
 
         // Convert GitHub-style alert blockquotes (> [!NOTE] etc.) into styled callout divs.
         html = com.glowingcat.aichat.MarkdownExtras.postProcessHtml(html);
+
+        // $...$ pairs that follow the Pandoc rule become \(...\) for MathJax; other $ stay text
+        html = com.glowingcat.aichat.MarkdownExtras.markInlineMath(html);
 
         // Mark links where the display text matches the href URL
         html = PreviewPanel.markUrlLinks(html);

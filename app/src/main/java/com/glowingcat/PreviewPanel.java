@@ -86,7 +86,8 @@ public class PreviewPanel extends JPanel {
         parser = Parser.builder().extensions(extensions).build();
         renderer = HtmlRenderer.builder()
                 .extensions(extensions)
-                .nodeRendererFactory(new FigureNodeRenderer.Factory())
+                .nodeRendererFactory(new FigureNodeRenderer.Factory(() -> renderBaseDir))
+                .attributeProviderFactory(FigureNodeRenderer.AltAttributeProvider.FACTORY)
                 .build();
 
         // Try to initialize JavaFX WebView; fall back to JEditorPane if it fails
@@ -350,19 +351,24 @@ public class PreviewPanel extends JPanel {
 
         // Convert LaTeX-style math delimiters to dollar-sign delimiters before parsing
         // \(...\) → $...$ (inline math) — single line only
-        markdown = markdown.replaceAll("\\\\\\((.+?)\\\\\\)", "\\$$1\\$");
+        markdown = markdown.replaceAll("\\\\\\(\\s*(.+?)\\s*\\\\\\)", "\\$$1\\$");
         // \[...\] → $$...$$ (display math) — may span lines
         markdown = markdown.replaceAll("(?s)\\\\\\[(.+?)\\\\\\]", "\\$\\$$1\\$\\$");
 
         // Apply GFM extras that aren't CommonMark extensions: emoji shortcodes (:tada:) and
         // ~subscript~ / ^superscript^ syntax, before parsing.
         markdown = com.glowingcat.aichat.MarkdownExtras.preprocessMarkdown(markdown);
+        String parsedMarkdown = com.glowingcat.aichat.MarkdownExtras.protectEscapedDollars(markdown);
 
-        Node document = parser.parse(markdown);
+        Node document = parser.parse(parsedMarkdown);
+        renderBaseDir = (currentFile != null) ? currentFile.getParentFile() : null;
         String html = renderer.render(document);
 
         // Convert GitHub-style alert blockquotes (> [!NOTE] etc.) into styled callout divs.
         html = com.glowingcat.aichat.MarkdownExtras.postProcessHtml(html);
+
+        // $...$ pairs that follow the Pandoc rule become \(...\) for MathJax; other $ stay text
+        html = com.glowingcat.aichat.MarkdownExtras.markInlineMath(html);
 
         // Mark links where the display text matches the href URL so that
         // @media print CSS can skip appending the URL after them
@@ -441,6 +447,7 @@ public class PreviewPanel extends JPanel {
                                 .replace("\r", "\\r")
                                 .replace("</", "<\\/");
                         webEngine.executeScript("document.body.innerHTML = '" + escaped + "';");
+                        webEngine.executeScript("if(window.ppCaptions) ppCaptions();");
                         // Render Mermaid diagrams (before hljs so they don't get highlighted)
                         webEngine.executeScript(
                             "if(window.mermaid){document.querySelectorAll('pre code.language-mermaid').forEach(function(el){"
@@ -596,7 +603,7 @@ public class PreviewPanel extends JPanel {
         if (needsMathJax) {
             sb.append("<script>");
             sb.append("MathJax = {");
-            sb.append("  tex: { inlineMath: [['$','$'], ['\\\\(','\\\\)']], displayMath: [['$$','$$'], ['\\\\[','\\\\]']] },");
+            sb.append("  tex: { inlineMath: [['\\\\(','\\\\)']], displayMath: [['$$','$$'], ['\\\\[','\\\\]']] },");
             sb.append("  options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code'] },");
             sb.append("  svg: { fontCache: 'global' }");
             sb.append("};");
@@ -648,6 +655,8 @@ public class PreviewPanel extends JPanel {
             sb.append("});</script>");
             // Right-click on selected text: Copy Markdown / Copy HTML / Find in Source menu
             sb.append("<script>").append(SELECTION_SCRIPT).append("</script>");
+            // Alt-text captions for images wider than 128px
+            sb.append("<script>").append(CAPTIONS_SCRIPT).append("</script>");
         }
 
         // Lightbox for images and Mermaid diagrams (right-click to enlarge)
@@ -1074,6 +1083,10 @@ public class PreviewPanel extends JPanel {
 
     /** Script handling right-click on selected preview text (see preview_selection.js). */
     private static final String SELECTION_SCRIPT = loadTextResource("/preview_selection.js");
+    /** Directory of the document being rendered; read by FigureNodeRenderer for image sizes. */
+    private volatile File renderBaseDir;
+
+    private static final String CAPTIONS_SCRIPT = loadTextResource("/preview_captions.js");
 
     private static String loadTextResource(String path) {
         try (var is = PreviewPanel.class.getResourceAsStream(path)) {

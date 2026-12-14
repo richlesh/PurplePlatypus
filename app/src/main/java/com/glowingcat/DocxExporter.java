@@ -307,6 +307,7 @@ public class DocxExporter {
                     pictureType = XWPFDocument.PICTURE_TYPE_PNG;
                 }
                 addPictureWithNaturalSize(run, imgFile, pictureType, image);
+                addCaption(image);
             } catch (Exception e) {
                 // Fall back to showing alt text
                 XWPFRun run = xpara.createRun();
@@ -319,6 +320,28 @@ public class DocxExporter {
             run.setText("[Image: " + (alt.isEmpty() ? image.getDestination() : alt) + "]");
             run.setItalic(true);
         }
+    }
+
+    /**
+     * Adds the alt text as a centered italic caption paragraph below a figure, when the
+     * image has alt text and is wider than {@link ImageCaptions#MIN_WIDTH_PX} (same rule
+     * as the preview and HTML export).
+     */
+    private void addCaption(Image image) {
+        File baseDir = (sourceFile != null) ? sourceFile.getParentFile() : null;
+        if (!ImageCaptions.showCaption(image, baseDir)) return;
+        XWPFParagraph cap = document.createParagraph();
+        cap.setAlignment(ParagraphAlignment.CENTER);
+        cap.setSpacingAfter(240);
+        XWPFRun run = cap.createRun();
+        java.util.List<String> lines = ImageCaptions.captionLines(image);
+        for (int i = 0; i < lines.size(); i++) {
+            if (i > 0) run.addBreak();
+            run.setText(lines.get(i));
+        }
+        run.setItalic(true);
+        run.setFontSize(9);
+        run.setColor("666666");
     }
 
     /** Widest picture placed in the document: 6 inches fits Letter/A4 with 1" margins. */
@@ -373,7 +396,7 @@ public class DocxExporter {
         }
         long widthEmu = 5L * 914400;            // used only if the size cannot be read
         long heightEmu = (long) (widthEmu * 0.6);
-        int[] px = readImagePixelSize(imgFile);
+        int[] px = ImageCaptions.readImagePixelSize(imgFile);
         if (px != null) {
             long[] size = sizeEmu(px[0], px[1], image);
             widthEmu = size[0];
@@ -415,73 +438,11 @@ public class DocxExporter {
 
     // ---- SVG support -------------------------------------------------------------------
 
-    private static final java.util.regex.Pattern SVG_ROOT_TAG =
-            java.util.regex.Pattern.compile("<svg\\b[^>]*>", java.util.regex.Pattern.CASE_INSENSITIVE);
-
-    private static String svgAttr(String tag, String name) {
-        java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("\\s" + name + "\\s*=\\s*([\"'])(.*?)\\1", java.util.regex.Pattern.CASE_INSENSITIVE)
-                .matcher(tag);
-        return m.find() ? m.group(2).trim() : null;
-    }
-
-    /** Converts an SVG length ("100", "10pt", "2in") to CSS pixels; -1 for missing, percentages, or junk. */
-    private static double svgLengthToPx(String v) {
-        if (v == null || v.isEmpty() || v.endsWith("%")) return -1;
-        double mult = 1;
-        String num = v;
-        String lower = v.toLowerCase();
-        String[] units = {"px", "pt", "pc", "mm", "cm", "in"};
-        double[] mults = {1, 96.0 / 72, 16, 96 / 25.4, 96 / 2.54, 96};
-        for (int i = 0; i < units.length; i++) {
-            if (lower.endsWith(units[i])) {
-                mult = mults[i];
-                num = v.substring(0, v.length() - 2);
-                break;
-            }
-        }
-        try {
-            double n = Double.parseDouble(num.trim());
-            return n > 0 ? n * mult : -1;
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
-    /** Natural size (CSS px) of an SVG document from its root tag: width/height, else viewBox. */
-    private static double[] svgNaturalSize(String svgText) {
-        java.util.regex.Matcher m = SVG_ROOT_TAG.matcher(svgText);
-        if (!m.find()) return null;
-        String tag = m.group();
-        double w = svgLengthToPx(svgAttr(tag, "width"));
-        double h = svgLengthToPx(svgAttr(tag, "height"));
-        String vb = svgAttr(tag, "viewBox");
-        double vbW = -1, vbH = -1;
-        if (vb != null) {
-            String[] parts = vb.trim().split("[\\s,]+");
-            if (parts.length == 4) {
-                try {
-                    vbW = Double.parseDouble(parts[2]);
-                    vbH = Double.parseDouble(parts[3]);
-                } catch (NumberFormatException e) {
-                    vbW = vbH = -1;
-                }
-            }
-        }
-        if (w > 0 && h > 0) return new double[] {w, h};
-        if (vbW > 0 && vbH > 0) {
-            if (w > 0) return new double[] {w, w * vbH / vbW};
-            if (h > 0) return new double[] {h * vbW / vbH, h};
-            return new double[] {vbW, vbH};
-        }
-        return null;
-    }
-
     /** Embeds an .svg file: SVG for Word 2016+, with a rendered PNG fallback for other viewers. */
     private void addSvgFilePicture(XWPFRun run, File svgFile, Image image) throws Exception {
         String svgText = new String(java.nio.file.Files.readAllBytes(svgFile.toPath()),
                 java.nio.charset.StandardCharsets.UTF_8);
-        double[] dim = svgNaturalSize(svgText);
+        double[] dim = ImageCaptions.svgNaturalSize(svgText);
         if (dim == null) dim = new double[] {300, 150};
         dim[0] = Math.min(dim[0], 4000);
         dim[1] = Math.min(dim[1], 4000);
@@ -533,28 +494,6 @@ public class DocxExporter {
         } finally {
             c.dispose();
         }
-    }
-
-    /** Reads width and height in pixels without decoding the whole image; null if unreadable. */
-    private static int[] readImagePixelSize(File file) {
-        try (javax.imageio.stream.ImageInputStream in = javax.imageio.ImageIO.createImageInputStream(file)) {
-            if (in == null) return null;
-            java.util.Iterator<javax.imageio.ImageReader> readers = javax.imageio.ImageIO.getImageReaders(in);
-            while (readers.hasNext()) {
-                javax.imageio.ImageReader reader = readers.next();
-                try {
-                    reader.setInput(in);
-                    int w = reader.getWidth(0);
-                    int h = reader.getHeight(0);
-                    if (w > 0 && h > 0) return new int[] {w, h};
-                } finally {
-                    reader.dispose();
-                }
-            }
-        } catch (Exception e) {
-            // fall through
-        }
-        return null;
     }
 
     private File resolveImagePath(String path) {
