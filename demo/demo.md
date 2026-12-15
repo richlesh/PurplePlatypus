@@ -171,7 +171,7 @@ Cells can also contain **formatting**, `code`, and [links](https://glowingcat.co
 ![mascot_cartoon](mascot_cartoon.svg){width=9%}
 ![mascot_cartoon](mascot_cartoon.svg){width=19%}
 ![mascot_cartoon](mascot_cartoon.svg){width=29%}
-![mascot_cartoon](mascot_cartoon.svg){width=39%}
+![mascot_cartoon](mascot_cartoon.svg){width=38%}
 
 ---
 
