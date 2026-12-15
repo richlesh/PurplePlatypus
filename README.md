@@ -12,7 +12,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **AI agent tools** — The AI can search the web (Brave Search or Tavily), fetch web pages, read and write files, and run shell commands in a working folder you control, asking you before every write and command
 - **Improve Writing (AI)** — One-click command (Edit menu, ⌘/Ctrl+⌥/Alt+I) that sends the selected text, or the whole document, to the AI to fix grammar, spelling, clarity, and flow while preserving meaning and Markdown structure; the result comes back as a reviewable diff
 - **Live spell checker** — Real-time spell and grammar checking powered by LanguageTool with support for 31 languages; spelling mistakes get a red squiggly underline and grammar/style issues a blue one; right-click a word for spelling suggestions and "Add to Dictionary", or right-click a grammar issue for its explanation and suggested fixes; language packs download on demand from Maven Central
-- **Localization** — Full UI localization in English, Spanish, French, German, Italian, Japanese, and Simplified Chinese; select language in Preferences; RTL content support (Arabic, Hebrew) in preview and AI chat
+- **Localization** — Full UI localization in English, Spanish, French, German, Italian, Japanese, and Simplified Chinese; select language in Settings; RTL content support (Arabic, Hebrew) in preview and AI chat
 - **Multi-vendor LLM support** — Connect to OpenAI, Anthropic, Google, Amazon Bedrock, IBM watsonx, Microsoft Azure, DeepSeek, Alibaba, Cerebras, Groq, Meta, Mistral, Moonshot AI, Perplexity, xAI, or local Ollama models; also supports a Generic OpenAI API endpoint for any OpenAI-compatible service
 - **Generic LLM vendor** — YAML-configurable API endpoint for any LLM service (corporate APIs, custom proxies, etc.) with OAuth/IAM token exchange, configurable request/response format, and single-shot or multi-turn conversation modes
 - **Multi-window** — Open multiple editor windows with File > New
@@ -20,7 +20,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Help menu** — Help menu with Check for Updates to see whether a newer version is available
 - **Cross-platform** — Runs on macOS (ARM64), Windows (x64, ARM64), and Linux (x64, ARM64)
 - **Native look and feel** — Uses the platform's native UI (Aqua on macOS, Windows 11 on Windows, GTK on Linux)
-- **macOS integration** — Menu bar in the system menu bar, About and Preferences in the application menu, native file dialogs, Command key shortcuts
+- **macOS integration** — Menu bar in the system menu bar, About and Settings in the application menu (AI Settings and License Key are in the Help menu), native file dialogs, Command key shortcuts
 - **Toolbar** — Status bar showing the full file path with document statistics, toggle buttons for word wrap, invisible characters, spell check, synchronized scrolling, preview, reload, AI panel and light/dark UI modes.
 - **Dark mode** — Toggle between light and dark themes; dark mode applies to the editor, preview, AI chat, toolbar, and dialogs
 - **Line numbers** — A line number gutter on the left side of the editor that stays in sync as you scroll and type
@@ -31,7 +31,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Dirty checking** — Prompts to save unsaved changes when closing a window or quitting the application
 - **Undo/Redo** — Full multi-level undo and redo support
 - **Clipboard** — Cut, Copy, and Paste via the Edit menu; they follow keyboard focus, so ⌘/Ctrl+C copies from the preview, the AI chat conversation, or the AI chat input box when that pane is focused. Copying from the preview or AI chat conversation puts rich text (HTML plus plain text) on the clipboard so formatting survives pasting into Word, Mail, and similar apps
-- **Markdown formatting** — Bold, Italic, Underline, Strikethrough, Superscript, Subscript, Center, and Insert (++underline++) via the Markdown menu (enabled when text is selected). Except for Center, these commands toggle: running one on text that already has that formatting removes it. Bold and Italic combine, so Bold on `*text*` gives `***text***`
+- **Markdown formatting** — Bold, Italic, Underline (Insert, `++text++`), Strikethrough, Superscript, Subscript, and Center via the Markdown menu (enabled when text is selected). Except for Center, these commands toggle: running one on text that already has that formatting removes it. Bold and Italic combine, so Bold on `*text*` gives `***text***`
 - **Headings** — Insert Heading 1 through Heading 6 via the Markdown menu (replaces any existing heading prefix)
 - **Horizontal Rule** — Insert a `---` separator via the Markdown menu
 - **Footnotes** — Insert footnote references and definitions via the Markdown menu
@@ -56,7 +56,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Go Back** — Return to the location you were viewing before following an internal link (Search menu, ⌘/Ctrl+K); supports chained jumps
 - **Go to Line** — Jump to a specific line number in the source (⇧⌘J)
 - **Line ending conversion** — Detect and convert between Unix (`\n`) and Windows (`\r\n`) line endings via the Edit menu; line ending format is preserved on save
-- **Cleanup Pandoc Tables** — Convert Pandoc grid-style tables to standard GFM pipe-style tables, joining cell text that wraps across lines so each row becomes one line and keeping `:` column alignment; when the selection or document contains a table drawn with Unicode box-drawing characters (┌─┬─┐ │ ├─┼─┤), the command becomes **Convert Box Drawing Table** and converts it the same way
+- **Convert Pandoc Table** — Convert Pandoc grid-style tables to standard GFM pipe-style tables, joining cell text that wraps across lines so each row becomes one line and keeping `:` column alignment; when the selection or document contains a table drawn with Unicode box-drawing characters (┌─┬─┐ │ ├─┼─┤), the command becomes **Convert Box Drawing Table** and converts it the same way
 - **Format Table** — Auto-format the GFM table at the cursor, padding columns to uniform width respecting header alignment (left, center, right)
 - **Validate Links** — Check every link in the document and list the ones that don't resolve: missing heading anchors, missing local/relative files (including cross-file `#reference` anchors and file names whose case doesn't match), and unreachable web URLs; results appear in a non-modal dialog where you can click to jump to each problem link. Web checks send browser-like headers; 401 and 429 responses count as reachable. Other errors, including every 403 Forbidden, are reported as unreachable, though a 403 may be a false positive on sites behind bot-blocking CDNs such as Cloudflare or Akamai
 - **Check Strict** — Markdown > Check Strict > GitHub or Markdown lists the parts of the selection, or the whole document, that github.com or the plain CommonMark spec won't render the way PurplePlatypus does: `~sub~`, `^sup^`, `++insert++`, `{width=…}` attributes, Pandoc grid tables, and `\(…\)` math for both; HTML that GitHub removes (`style` attributes, `<script>`, event handlers) and unknown emoji shortcodes for GitHub; and pipe tables, strikethrough, task lists, footnotes, bare URLs, math, Mermaid, alerts, emoji shortcodes, and front matter for Markdown. Click a problem to select it in the editor
@@ -65,7 +65,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Zap Gremlins** — Configurable substitution of Unicode characters (smart quotes, em-dashes, non-breaking spaces, etc.) with ASCII equivalents; user-editable rules saved to preferences
 - **HTML Encode** — Convert non-ASCII characters and the HTML-special characters `< > & "` to HTML entities (named where available per HTML5, otherwise numeric code points)
 - **Table of Contents** — Create or update a localized Table of Contents section with internal links to headings; user-selectable depth (H2–H6) with nested lists for heading hierarchy. Numbered headings (`## 1. Title`, `### 1.2 Title`, `#### 1.2.1 Title`) are renumbered to match their order in the document; numbered H2s become an ordered list and deeper levels show their legal number (`- 1.2 [Title](#12-title)`), and links to a renumbered heading are updated to its new anchor. A number without a dot (`## 2026 Plans`) is treated as part of the title
-- **Selection-aware editing** — Cleanup Pandoc Tables, Zap Gremlins, and HTML Encode operate on the selection if text is selected, or the full document otherwise
+- **Selection-aware editing** — Convert Pandoc Table, Zap Gremlins, and HTML Encode operate on the selection if text is selected, or the full document otherwise
 - **Show invisible characters** — Toggle button in the toolbar to reveal spaces (dots), tabs (arrows), and line endings (paragraph marks)
 - **Document statistics** — Live display of line count, word count, and character count in the toolbar, updated as you type
 - **External change detection** — Detects when a file is modified on disk by another program and prompts to reload or keep current changes
@@ -83,9 +83,9 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Mermaid diagrams** — Mermaid code blocks are rendered as diagrams in both the preview and AI chat panes and right-click to enlarge in lightbox format.
 - **Figure captions** — An image alone in its paragraph that has alt text and is wider than 128px is rendered as a `<figure>` with a visible `<figcaption>` in the preview, HTML export, and PDF. Two or more images in the same paragraph (on one line or consecutive lines) are rendered side by side as a row of figures, each with its own caption; a `{width=32%}` attribute sizes the figure within the row. Images 128px wide or narrower (in any unit, e.g. `{width=1in}`) stay plain images, also within a row. `<br>` in the alt text starts a new caption line, and footnote references (`[^1]`) in the alt text become footnote links. Word export places the caption under the image, honoring `<br>`
 - **Preview fallback** — On platforms where JavaFX WebView is unavailable (e.g. Windows ARM64), the preview gracefully falls back to a Swing-based HTML renderer with reduced functionality
-- **Preferences** — Configurable font family and size for editor, preview, and AI chat panes; LLM vendor/model/API key settings; chat bubble colors; toolbar button highlight color
+- **Settings** — Font family and size for the editor and preview, selection and toolbar button highlight colors, tabs, spell-check language and style checks, and UI language. **AI Settings** (Help menu) holds the LLM vendor, model, and API key, web search, the AI chat fonts, and chat bubble colors
 - **Window state persistence** — Window size, divider positions, and panel visibility are remembered between sessions
-- **License key** — Optional license key to support continued development; enter via File > License Key on macOS or the application menu on other platforms
+- **License key** — Optional license key to support continued development; enter via Help > License Key... (also in the PurplePlatypus menu on Windows and Linux)
 - **Emoji support** — Emoji are rendered as Twemoji SVG images in the preview and AI chat panes for consistent color, including BMP symbols such as ✔️, ☹️, and ⚠️ that platform fonts often draw in black-and-white; GitHub-only shortcodes with no Unicode character (e.g. `:shipit:`) render from their hosted GitHub image, with the known set refreshed on launch from `https://api.github.com/emojis`
 - **Keyboard symbols** — Keyboard/modifier glyphs (⌘ ⇧ ⌥ ⌃, arrows, Return, Escape, Windows/Super, Caps Lock, Enter, Eject, and more) are rendered as inline SVG images built from system-font outlines, so they display and print correctly (including in PDF export) even in fonts that lack them
 
@@ -103,7 +103,7 @@ When the AI suggests a document change, you're given Allow/Reject buttons to acc
 
 The AI chat panel renders responses with full markdown support (tables, code blocks, math, links) via an embedded WebView with MathJax. A copy button on each AI response copies the raw markdown to the clipboard. For large documents, the AI returns efficient unified diffs instead of full replacements, reducing token usage and response time.
 
-Configure your LLM provider in Preferences (vendor, model, and API key). For custom or corporate APIs, select the "Generic" vendor and use "Configure..." to define a YAML configuration with custom endpoints, headers, authentication, and response parsing.
+Configure your LLM provider in AI Settings, in the Help menu (vendor, model, and API key). For custom or corporate APIs, select the "Generic" vendor and use "Configure..." to define a YAML configuration with custom endpoints, headers, authentication, and response parsing.
 
 ### Agent Tools
 

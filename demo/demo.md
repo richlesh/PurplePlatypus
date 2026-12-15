@@ -162,9 +162,9 @@ Cells can also contain **formatting**, `code`, and [links](https://glowingcat.co
 ### Image Style Attributes
 
 ![width=25%](mascot.png){width=25%}
-
-
-![width=100](mascot.png){width=100}
+![width=128](mascot.png){width=128}
+![width=64](mascot.png){width=64}
+![width=32](mascot.png){width=32}
 
 ### Bitmap and SVG Support
 
@@ -251,7 +251,7 @@ Class01 : int gorilla
 Class08 <--> C2: Cool label
 ```
 
-<div style="text-align: center;">
+<div style="text-align: right;">
 
 ```mermaid
 erDiagram

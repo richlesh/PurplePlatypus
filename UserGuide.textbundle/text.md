@@ -6,7 +6,7 @@
 
 # PurplePlatypus User Guide
 
-**Version 1.19.1**
+**Version 1.20.0**
 
 PurplePlatypus is a lightweight desktop Markdown editor with a live preview pane, an AI writing assistant, and live spell checking. It runs on macOS, Windows, and Linux.
 
@@ -28,6 +28,7 @@ PurplePlatypus is a lightweight desktop Markdown editor with a live preview pane
 - [Import and Export](#import-and-export)
 - [Printing](#printing)
 - [Window Management](#window-management)
+- [Help Menu Items](#help-menu-items)
 - [Settings](#settings)
 - [Keyboard Shortcuts](#keyboard-shortcuts)
 - [File Locations](#file-locations)
@@ -68,7 +69,7 @@ PurplePlatypus can open the following file types:
 
 The editor window consists of:
 
-1. **Menu bar** — File, Edit, Search, Markdown, and Window menus (on macOS the menu bar is in the system menu bar)
+1. **Menu bar** — File, Edit, Search, Markdown, Window, and Help menus (on macOS the menu bar is in the system menu bar)
 2. **Toolbar** — File path display, document statistics, and toggle buttons
 3. **Editor pane** — Markdown source with line numbers (left)
 4. **Preview pane** — Rendered HTML preview (right)
@@ -92,7 +93,7 @@ The toolbar at the top shows:
   - **Spell Check** — Enable/disable live spell checking
   - **Synchronized Scrolling** — Link editor and preview scroll positions
   - **Preview** — Show/hide the preview pane
-  - **Reload** — Force refresh the preview
+  - **Reload** — Force refresh the preview. Shift-click it to also reload linked CSS, scripts, and images
   - **AI Assistant** — Show/hide the AI chat panel
   - **Dark Mode** — Toggle between light and dark themes
   
@@ -153,21 +154,85 @@ If another program modifies a file you have open, PurplePlatypus will detect the
 
 PurplePlatypus supports full multi-level undo and redo.
 
+Cut, Copy, and Paste follow keyboard focus. When the preview, the AI chat conversation, or the AI chat input box has focus, ⌘C / Ctrl+C copies from that pane. Copying from the preview or the AI chat conversation puts rich text (HTML plus plain text) on the clipboard, so formatting survives pasting into Word, Mail, and similar apps.
+
+Right-click selected text in the editor for two more commands:
+
+- **Copy as HTML** — Copies the selection rendered as HTML
+- **Copy Text Only** — Copies the selection with the Markdown formatting removed
+
 ### Line Ending Conversion
 
 Use Edit menu -> Convert to Windows/Unix Line Endings to switch between `\r\n` and `\n` formats. The menu item label changes depending on the current format.
 
+### Wrap Lines and Unwrap Lines
+
+- **Wrap Lines...** — Reflows the selected text so no line is longer than the maximum line length you enter.
+- **Unwrap Lines...** — Joins wrapped lines back together. Turn on **Preserve paragraphs/headings** to keep blank-line paragraph breaks and headings on their own lines.
+
+### Sort Lines
+
+Edit menu -> Sort Lines... sorts the selected lines. Options:
+
+- **Sort numerically** — Compare numbers by value, so 10 sorts after 9
+- **Ignore whitespace** — Ignore all spaces and tabs when comparing lines
+- **Case-insensitive** — Ignore upper and lower case
+- **Using pattern** — Sort by the part of each line that matches a regular expression: either the **Entire Match**, or **Matched Groups** in the order you give (for example `\2 \1` sorts by the second group, then the first)
+
+Lines that don't match the pattern are kept after the sorted lines.
+
+<div style="text-align: center;">
+
+![Sort Lines Dialog](assets/SortLinesDialog.png){width=50%}
+
+</div>
+
 ### Convert Pandoc Table
 
-Converts Pandoc grid-style tables to standard GFM (GitHub Flavored Markdown) pipe-style tables. If text is selected, only tables within the selection are converted; otherwise the entire document is processed.
+Converts Pandoc grid-style tables to standard GFM (GitHub Flavored Markdown) pipe-style tables. Cell text that wraps across several lines is joined so each row becomes one line, and `:` column alignment is kept. If text is selected, only tables within the selection are converted; otherwise the entire document is processed.
+
+When the selection or document contains a table drawn with Unicode box-drawing characters (`┌─┬─┐ │ ├─┼─┤`), the menu item becomes **Convert Box Drawing Table** and converts that table the same way.
+
+### Create Table of Contents
+
+Edit menu -> Create Table of Contents... inserts a localized **Table of Contents** section with links to the document's headings, or updates the existing one. Choose the deepest heading level to include (H2 through H6). Deeper headings become nested lists.
+
+Numbered headings such as `## 1. Title`, `### 1.2 Title`, and `#### 1.2.1 Title` are renumbered to match their order in the document. Numbered H2 headings become an ordered list, deeper levels show their full number (`- 1.2 [Title](#12-title)`), and links to a renumbered heading are updated to its new anchor. A number without a dot (`## 2026 Plans`) is treated as part of the title.
 
 ### Format Table
 
 Auto-formats the GFM pipe-style table at the cursor position, padding columns to uniform width while respecting header alignment markers (`:---`, `:---:`, `---:`).
 
+### Validate Links
+
+Edit menu -> Validate Links... checks every link in the document and lists the ones that don't work:
+
+- Links to headings (`#anchor`) with no matching heading
+- Links to local files that don't exist, including `other.md#heading` links whose heading is missing, and file names whose upper/lower case doesn't match
+- Web links that can't be reached
+
+The results window lists each problem with its line, type, text, target, and the reason. Double-click a row, or select it and click **Go to Link**, to jump to that link in the editor. The window doesn't block the editor, so you can fix links while it is open.
+
+> [!NOTE]
+> Web checks send browser-like headers, and 401 (login required) and 429 (too many requests) responses count as reachable. A 403 (Forbidden) is reported as unreachable, but on sites protected by Cloudflare or Akamai it may be a false positive; the reason column says so.
+
+<div style="text-align: center;">
+
+![Validate Links Results](assets/ValidateLinksDialog.png){width=75%}
+
+</div>
+
+### Count
+
+Edit menu -> Count... shows the number of lines, words, code points, and bytes in the selection, or in the whole document if nothing is selected.
+
+### Improve Writing (AI)
+
+Edit menu -> Improve Writing (AI) (⌥⌘I / Ctrl+Alt+I) sends the selected text, or the whole document, to the AI assistant to fix grammar, spelling, clarity, and flow while keeping its meaning and Markdown structure. The result comes back as a reviewable change in the AI chat panel; see [Document Changes](#document-changes).
+
 ### HTML Encode
 
-Converts non-ASCII characters to HTML entities. Named entities are used where available per the HTML5 standard (e.g., `&mdash;`); otherwise numeric code points are used (e.g., `&#x2603;`). If text is selected, only the selection is processed.
+Converts non-ASCII characters and the HTML-special characters `< > & "` to HTML entities. Named entities are used where available per the HTML5 standard (e.g., `&mdash;`); otherwise numeric code points are used (e.g., `&#x2603;`). If text is selected, only the selection is processed.
 
 ### Zap Gremlins
 
@@ -182,9 +247,14 @@ Your rules are saved per user and remembered between sessions. If text is select
 
 ---
 
-### Image Drag-and-Drop
+### Drag-and-Drop
 
-Drag GIF, JPEG, or PNG files directly onto the editor to insert a Markdown image link with a relative path. The caret follows your mouse pointer so you can place the image precisely where you want it.
+Drag files from your desktop or file manager onto the editor:
+
+- **Images** (GIF, JPEG, PNG, SVG, BMP, WebP) are inserted as Markdown image links, `![name](path)`.
+- **Any other file** (for example another Markdown document) is inserted as a link, `[name](path)`.
+
+Paths are relative to the current document's folder. The caret follows your mouse pointer so you can place the link precisely, and keyboard focus returns to the editor after the drop.
 
 ---
 
@@ -227,7 +297,7 @@ Open with Search menu -> Replace (⌘R / Ctrl+R). Provides all same options as f
 
 ### Search/Replace Recents
 
-Use the "+" button to save frequently used search or replace phrases Use the "-" button to remove the current search or replace phrase Use the "▾" button to recall saved phrases
+Use the "+" button to save frequently used search or replace phrases. Use the "-" button to remove the current search or replace phrase. Use the "▾" button to recall saved phrases.
 
 <div style="text-align: center;">
 
@@ -237,12 +307,22 @@ Use the "+" button to save frequently used search or replace phrases Use the "-"
 
 ### Find in Preview
 
-Select text in the editor, then use Search menu -> Find in Preview (⇧⌘F / Ctrl+Shift+F) to highlight that text in the rendered preview. You can also right-click selected text in the preview to find it in the source.
+Select text in the editor, then use Search menu -> Find in Preview (⇧⌘F / Ctrl+Shift+F) to highlight that text in the rendered preview.
+
+Right-click selected text in the preview for these commands:
+
+- **Copy Markdown** — Copies the Markdown source of the selection
+- **Copy HTML** — Copies the selection's HTML
+- **Find in Source** — Selects the matching text in the editor
 
 
 ### Go to Line
 
 Use Search menu -> Go to Line (⇧⌘J / Ctrl+Shift+J) to jump to a specific line number.
+
+### Go Back
+
+After following a link to a heading in the preview (see [Links in the Preview](#links-in-the-preview)), use Search menu -> Go Back (⌘K / Ctrl+K) to return to where you were. You can go back through several jumps in a row.
 
 ---
 
@@ -258,13 +338,15 @@ Selecting text, then choosing one of these menu items will format the selected t
 |--------|----------|--------|
 | Bold | ⌘B / Ctrl+B | `**text**` |
 | Italic | ⌘I / Ctrl+I | `*text*` |
-| Underline | ⌘U / Ctrl+U | `++text++` |
+| Underline (Insert) | ⌘U / Ctrl+U | `++text++` |
 | Strikethrough | — | `~~text~~` |
 | Superscript | — | `<sup>text</sup>` |
 | Subscript | — | `<sub>text</sub>` |
 | Center | ⇧⌘C / Ctrl+Shift+C | `<div style="text-align: center;">` |
-| Inline Code | ⌘\` / Ctrl+\` | `` `code` `` |
-| Inline Math | ⇧⌘M / Ctrl+Shift+M | `$math$` |
+| Inline Code | ⌥⌘\` / Ctrl+Alt+\` | `` `code` `` |
+| Inline Math | ⌥⌘M / Ctrl+Alt+M | `$math$` |
+
+Except for Center, these commands are toggles: running one on text that already has that formatting removes it, whether the markers are inside the selection or just outside it. Bold and Italic combine, so Bold on `*text*` gives `***text***`, and Italic on `***text***` gives `**text**`. The result stays selected, so you can apply another format right away.
 
 ### Block Formatting
 
@@ -273,9 +355,22 @@ Selecting text, then choosing one of these menu items will format the selected b
 | Format | Shortcut | Description |
 |--------|----------|-------------|
 | Block Quote | ⇧⌘B / Ctrl+Shift+B | Prefix lines with `> ` |
-| Block Code | ⌥⌘\` / Ctrl+Alt+\` | Wrap in `&#x60;&#x60;&#x60;` fences |
+| Block Code | ⇧⌥⌘\` / Ctrl+Alt+Shift+\` | Wrap in `&#x60;&#x60;&#x60;` fences |
 | Block Math | ⇧⌥⌘M / Ctrl+Alt+Shift+M | Wrap in `$$` fences |
-| Mermaid | — | Wrap in `&#x60;&#x60;&#x60;mermaid ` fence |
+| Mermaid Graph | — | Wrap in `&#x60;&#x60;&#x60;mermaid ` fence |
+
+Block Quote is a toggle: if every selected line is already quoted, one level of `>` is removed from each line.
+
+### Callouts
+
+Markdown menu -> Callouts inserts a GitHub-style alert: **Note**, **Tip**, **Important**, **Warning**, or **Caution**. Selected lines become the body of the callout; otherwise an empty one is inserted, ready for typing.
+
+```markdown
+> [!TIP]
+> Shift-click Reload to also reload linked stylesheets.
+```
+
+Callouts render as colored boxes in the preview, in exports, and in the AI chat.
 
 ### Headings
 
@@ -312,7 +407,7 @@ These commands convert the selected lines (or the current line) into the specifi
 
 ### Links, Images, and Tables
 
-Each command opens a dialog for entering the details of the item.
+Each command opens a dialog for entering the details of the item. If the cursor is on an existing link or image, the dialog opens with its details so you can edit it.
 
 | Action          | Shortcut           |
 | --------------- | ------------------ |
@@ -320,6 +415,15 @@ Each command opens a dialog for entering the details of the item.
 | Insert Image    | ⌘G / Ctrl+G        |
 | Insert Table    | ⌘T / Ctrl+T        |
 | Insert Footnote | ⇧⌥⌘F / Ctrl+Alt+Shift+F |
+
+#### Link Dialog
+
+- If the selected text looks like a URL (it starts with a scheme such as `https://`, with `mailto:`, or with `www.`), it fills the **URL** field and the **Text** field is left blank. Any other selection fills the **Text** field.
+- Leave **Text** blank to insert an autolink, such as `<https://example.com/>`.
+
+#### Image Dialog
+
+Enter the alt text and choose the image file. The **Browse...** button accepts GIF, JPEG, PNG, SVG, BMP, and WebP files. The optional **Width** and **Height** fields add a size such as `{width=50%}` or `{height=2in}`, and **Center** centers the image.
 
 #### Table Dialog
 
@@ -329,10 +433,38 @@ The table dialog provides a spreadsheet-like interface for creating and editing 
 - Use ⌘/Ctrl+C, X, V for clipboard operations within the table.
 - Choose column alignment (None, Left, Center, Right) using the small icon button in the far right of each header cell.
 - Add or remove rows and columns identified by selecting a cell using the "+" and "-" buttons.
+- Turn on **Column Headers** to use the first row as the table's header row, and **Row Headers** to use the first column as row headers. With row headers on, double-click the top-left corner cell to edit the heading of the row-header column.
 
 <div style="text-align: center;">
 
 ![Table Dialog](assets/TableDialog.png){width=75%}
+
+</div>
+
+### Check Strict
+
+Markdown menu -> Check Strict -> **GitHub** or **Markdown** lists the parts of the selection (or of the whole document, if nothing is selected) that won't render the way they do in PurplePlatypus:
+
+- **GitHub** — checks against GitHub Flavored Markdown as github.com renders it.
+- **Markdown** — checks against the plain CommonMark specification, with no extensions.
+
+| Flagged | GitHub | Markdown |
+|---------|:------:|:--------:|
+| `~subscript~`, `^superscript^`, `++insert++` | ✓ | ✓ |
+| `{width=…}` image attributes | ✓ | ✓ |
+| Pandoc grid tables | ✓ | ✓ |
+| `\(…\)` and `\[…\]` math | ✓ | ✓ |
+| HTML that GitHub removes (`style` attributes, `<script>`, event handlers, `javascript:` links) | ✓ | |
+| A `$` on a line with math, which GitHub reads as a math delimiter | ✓ | |
+| Unknown `:emoji:` shortcodes | ✓ | |
+| Pipe tables, strikethrough, task lists, footnotes, bare URLs, YAML front matter | | ✓ |
+| `$math$`, `$$math$$`, Mermaid diagrams, callouts, emoji shortcodes | | ✓ |
+
+Text in code spans, code blocks, and link addresses is never flagged. Click a problem in the results window to select it in the editor.
+
+<div style="text-align: center;">
+
+![Check Strict Results](assets/CheckStrictDialog.png){width=75%}
 
 </div>
 
@@ -355,14 +487,32 @@ PurplePlatypus uses CommonMark with the following extensions:
 - Image attributes
 - Insert/underline (`++text++`)
 - YAML front matter
+- Subscript (`~text~`) and superscript (`^text^`). A single tilde is subscript; `~~text~~` is still strikethrough
+- GitHub-style alerts (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`)
+- Emoji shortcodes (`:tada:`, `:rocket:`), using GitHub's emoji names, including GitHub-only ones such as `:shipit:`
 
 ### Rendered Features
 
-- **MathJax** — Inline (`$...$`) and block (`$$...$$`) math expressions are rendered with MathJax.
+- **MathJax** — Inline (`$...$` or `\(...\)`) and display (`$$...$$` or `\[...\]`) math expressions are rendered with MathJax. Inline `$` follows the Pandoc rule: the opening `$` must be followed by a non-space character, and the closing `$` must be preceded by one and not followed by a digit. Prices such as `$5 and $10` therefore stay plain text. Write `\$` for a literal dollar sign.
 - **Mermaid diagrams** — Code blocks with the `mermaid` language tag are rendered as diagrams (flowcharts, sequence diagrams, etc.).
 - **Syntax highlighting** — Code blocks are syntax-highlighted via highlight.js with automatic language detection.
-- **Figure captions** — Images with alt text are rendered as `<figure>` elements with visible captions.
-- **Lightbox viewer** — Right-click an image in the preview to open it in a zoomable lightbox.
+- **Image sizes** — `{width=…}` and `{height=…}` after an image set its size, in pixels (`{width=200}`), percent (`{width=50%}`), or other units (`in`, `cm`, `mm`, `pt`, `em`). Give only one side to keep the image's proportions.
+- **Figure captions** — An image alone in its paragraph that has alt text and is wider than 128 pixels is shown as a figure, with the alt text as a caption below it. Two or more images in the same paragraph are shown side by side, each with its own caption; `{width=32%}` sizes an image within the row. Images 128 pixels wide or less stay plain images, also within a row. `<br>` in the alt text starts a new caption line, and footnote references (`[^1]`) in the alt text become footnote links.
+- **Lightbox viewer** — Right-click an image or a Mermaid diagram to open it in a lightbox. Every image opens scaled to fill the window, small ones included. Zoom in and out with the buttons or the mouse wheel, drag to pan, use the fit button to fit it to the window again, and click **Download** to save the image or diagram (diagrams save as SVG).
+- **Emoji** — Emoji, including symbols such as ✔️ and ⚠️ that fonts often draw in black and white, are shown as color Twemoji images. Unknown `:shortcodes:` get an orange squiggly underline in the editor; right-click one for similar valid shortcodes.
+- **Keyboard symbols** — Symbols such as ⌘ ⇧ ⌥ ⌃ are drawn as small images, so they display and print correctly even in fonts that lack them.
+
+<div style="text-align: center;">
+
+![Lightbox Viewer](assets/Lightbox.png){width=100%}
+
+</div>
+
+### Links in the Preview
+
+- **Web links** open in your default browser.
+- **Links to headings** (`[Section](#section)`) move both the editor and the preview to that heading. Following one turns off synchronized scrolling; use Search menu -> [Go Back](#go-back) to return.
+- **Links to other documents** such as `[text](other.md)` or `[text](docs/other.md#section)` open that document and jump to the heading. Links to other kinds of local files open them in the system's default app.
 
 ### Synchronized Scrolling
 
@@ -399,7 +549,27 @@ When the AI suggests changes to your document, you'll see **Allow** and **Reject
 - **Allow** — Applies the changes to your document
 - **Reject** — Discards the suggestion
 
-For large documents, the AI uses efficient unified diffs instead of full replacements, reducing token usage and response time.
+For large documents, the AI uses efficient unified diffs instead of full replacements, reducing token usage and response time. Each change is previewed in its own block showing the resulting text, with added lines in bold so the actual changes stand out.
+
+### Agent Tools
+
+The AI can use tools to answer a request:
+
+- **Web search and web pages** — Search the web and read a page's text. Web search needs an API key for Brave Search or Tavily; see [Configuration](#configuration).
+- **Files** — List, read, and write files in the working folder.
+- **Shell commands** — Run a command in the working folder (with a 120-second time limit).
+
+Searching, reading pages, and listing or reading files happen without asking. Writing a file or running a command always asks first, with three buttons:
+
+- **Allow** (green) — Allow this one call
+- **Always** (blue) — Allow this tool for the rest of the session
+- **Deny** (red) — Refuse the call
+
+Each tool call appears in the chat as a card showing what was asked and the result.
+
+The status area at the bottom of the AI chat panel shows the **working folder** the tools are limited to. It starts as the open document's folder; click **Set Directory...** to choose another one for the session. Paths outside it are refused, including through `..` or symbolic links. The folders `~/.config/glowingcat`, `~/.ssh`, `~/.aws`, `~/.gnupg`, and keychains are always refused.
+
+Tools work with OpenAI-compatible vendors (including Ollama models that support tools, such as `gpt-oss` and `qwen3`) and Anthropic. With the Generic (YAML) vendor, or a model without tool support, the AI answers without tools. A single request stops after 25 tool rounds.
 
 ### AI Chat Features
 
@@ -407,19 +577,22 @@ For large documents, the AI uses efficient unified diffs instead of full replace
 - Syntax-highlighted code blocks
 - Mermaid diagram rendering
 - Copy button on each response to copy raw Markdown to clipboard
+- Long code blocks can be collapsed and expanded
+- Right-click an image or diagram to open it in the lightbox
 - Light and dark theme support
 
 ### Configuration
 
-Configure the AI assistant using the **AI Settings** menu item (found in the Edit menu on macOS, or the PurplePlatypus menu on other platforms):
+Configure the AI assistant using the **AI Settings...** menu item, in the Help menu (and also in the PurplePlatypus menu on Windows and Linux):
 
 - **Vendor** — Choose your LLM provider
-- **Model** — Select the model to use (models are automaticallyl fetched if a valid API key is entered)
+- **Model** — Select the model to use (models are automatically fetched if a valid API key is entered)
 - **API Key** — Enter your API key.  Click the "Get API Key..." link to be directed to the vendor's website to apply for an API key.
 - **Endpoint** — (For Generic OpenAI API vendor) Enter a custom endpoint URL
 - **Font** — Customize the AI chat panel font family and size
 - **Code Font** — Customize the font for code blocks in AI responses
 - **Chat Colors** — Customize the background and text colors for user and AI bubbles
+- **Web Search** — Choose Brave Search or Tavily and enter its API key, or click **Get API key...** to get one. Web search stays off until a key is entered.
 
 <div style="text-align: center;">
 
@@ -492,8 +665,9 @@ PurplePlatypus includes live spell and grammar checking powered by LanguageTool.
 
 Toggle spell checking using the **Spell Check** button in the toolbar. When enabled:
 
-- Spelling and grammar errors are highlighted with colored squiggly underlines in the editor.
-- Right-click an error to see suggestions and corrections.
+- Spelling mistakes get a red squiggly underline, and grammar and style issues a blue one.
+- Right-click a misspelled word for suggestions and **Add to Dictionary**.
+- Right-click a grammar issue to see LanguageTool's explanation and suggested fixes.
 - The check runs automatically after a short delay (500ms) when you stop typing.
 
 ### Markdown-Aware Filtering
@@ -534,6 +708,10 @@ Available languages:
 
 Change the spell-check language in PurplePlatypus menu -> Settings -> Spell Check Language.
 
+### Style Checks
+
+Turn on **Enable style & grammar checks (picky mode)** in Settings to also flag style issues such as wordiness and redundancy, not just spelling and basic grammar.
+
 ### User Dictionary
 
 Right-click a highlighted word and choose "Add to Dictionary" to add it to your personal dictionary. User dictionary entries are stored in `~/.config/glowingcat/purpleplatypus/user-dictionary.txt`.
@@ -559,13 +737,80 @@ Export your Markdown to various formats:
 
 | Format | Shortcut | Description |
 |--------|----------|-------------|
-| HTML | ⌥⌘L / Ctrl+Alt+L | Fully styled HTML with CSS |
+| HTML | ⌥⌘L / Ctrl+Alt+L | Fully styled HTML with CSS; see [HTML Export Options](#html-export-options) |
 | PDF | ⌥⌘P / Ctrl+Alt+P | Print-quality PDF (URLs shown in parentheses) |
 | TextBundle | ⌥⌘B / Ctrl+Alt+B | .textbundle package with images in assets/ |
 | TextPack | ⌥⌘Z / Ctrl+Alt+Z | Compressed .textpack (zipped TextBundle) |
 | RTF | ⌥⌘R / Ctrl+Alt+R | Rich Text with headings, bold, italic, lists |
-| Word Document | ⌥⌘W / Ctrl+Alt+W | .docx with math (LaTeX→OMML) and Mermaid diagrams as PNG |
+| Word Document | ⌥⌘W / Ctrl+Alt+W | .docx; see [Word Export](#word-export) |
 | Plain Text | ⌥⌘T / Ctrl+Alt+T | Formatting stripped |
+
+### HTML Export Options
+
+Before asking for the file name, Export HTML asks which of these options to use:
+
+- **Self-Contained** — Turns on the five options below, so the file opens offline without loading anything from the web
+  - **Embed Images** — Local PNG, JPEG, GIF, WebP, and BMP images are written into the file
+  - **Embed SVG Images** — SVG images, local or on the web, are written into the page as SVG markup (with scripts and event handlers removed); otherwise they stay image links
+  - **Embed Imported Stylesheets** — Local stylesheets loaded with `@import` are written into the file
+  - **Convert Math to MathML** — Formulas are converted to MathML, which browsers display without MathJax
+  - **Convert Mermaid Diagrams to SVG** — Diagrams are drawn during the export and written into the file as SVG
+- **Convert .md links to .html** — Links to `.md` and `.markdown` files are changed to `.html`, keeping any `#heading`
+
+<div style="text-align: center;">
+
+![Export HTML Dialog](assets/ExportHTMLDialog.png){width=35%}
+
+</div>
+
+Emoji are always downloaded and embedded; downloads are cached so later exports work offline. When the document has images or diagrams, the lightbox is included, so right-click works in the exported page too.
+
+### Word Export
+
+Word export produces a `.docx` with:
+
+- Real Heading 1–6 styles, which appear in Word's Navigation pane, and working links to headings
+- Full-width tables with borders, shaded repeating header rows, and column alignment
+- Images at their natural size, or the size from `{width=…}` / `{height=…}`, scaled down to fit the page
+- SVG images and Mermaid diagrams embedded as SVG, so they stay sharp in Word 2016 and later, with a PNG fallback for older versions
+- Captions under images, the same as figure captions in the preview
+- Inline and display math converted to Word equations
+- Emoji, `~subscript~`, and `^superscript^`
+
+The export runs in the background, so you can keep editing while diagrams are drawn.
+
+### Command-Line Export
+
+The `purpleplatypus-export` program runs the same exports without opening the editor. The output format comes from the output file's extension (`.html`, `.htm`, `.pdf`, `.docx`, `.rtf`, `.txt`, `.textbundle`, `.textpack`):
+
+```bash
+purpleplatypus-export -i notes.md -o notes.html --self-contained
+purpleplatypus-export -i notes.md -o notes.docx
+```
+
+| Option | Effect |
+|--------|--------|
+| `--self-contained` | All five embedding options |
+| `--embed-images` | Embed Images |
+| `--embed-svg` | Embed SVG Images |
+| `--embed-styles` | Embed Imported Stylesheets |
+| `--mathml` (or `--embed-math`) | Convert Math to MathML |
+| `--mermaid-svg` | Convert Mermaid Diagrams to SVG |
+| `--convert-links` | Convert .md links to .html |
+| `--light`, `--dark` | Theme for HTML and PDF (default: your setting) |
+| `-h`, `--help` / `--version` | Show help or the version |
+
+Options may start with one dash or two. The input can be a Markdown or text file, or a `.textbundle` folder, and fonts come from your settings. Converting math or diagrams, and PDF export, need a graphical session; PDF export also needs a printer installed, because it prints to a file. The program is installed next to the app:
+
+| Platform | Location |
+|----------|----------|
+| macOS | `/Applications/PurplePlatypus.app/Contents/MacOS/purpleplatypus-export` |
+| Windows | `purpleplatypus-export.exe` in the install folder |
+| Linux | `/opt/purpleplatypus/bin/purpleplatypus-export` |
+
+### Publishing to WordPress
+
+The [PurplePlatypus Markdown Importer](https://github.com/richlesh/purpleplatypus-markdown-importer) plugin imports PurplePlatypus Markdown into WordPress posts and pages from the block editor, with the same Markdown extras, image captions, and lightbox. Choose a Markdown file with its images, a folder, a ZIP file, or a TextPack exported from PurplePlatypus. It requires WordPress 7.2 and PHP 8.3 or newer.
 
 ### TextBundle and TextPack
 
@@ -611,11 +856,25 @@ The Window menu also lists all open windows; select one to bring it to the front
 
 ---
 
+## Help Menu Items
+
+| Item | What it does |
+|------|--------------|
+| Online Documentation | Opens this guide on the web |
+| Contact Support... | Opens the support contact form |
+| Submit a Bug Report... | Opens the GitHub issue tracker |
+| Submit Feature Request... | Opens the GitHub issue tracker |
+| Purchase License Key... | Opens the store page |
+| License Key... | Enter your license key (see [License Key](#license-key)) |
+| Check for Updates... | Checks whether a newer version is available |
+| AI Settings... | Opens the AI settings (see [Configuration](#configuration)) |
+| AI Assistant | Shows or hides the AI chat panel |
+
+---
+
 ## Settings
 
-Open Settings from:
-- **macOS:** PurplePlatypus menu -> Settings
-- **Windows/Linux:** PurplePlatypus menu -> Settings
+Open Settings from PurplePlatypus menu -> Settings... (on all platforms).
 
 ### Fonts
 
@@ -633,6 +892,7 @@ Open Settings from:
 | Use Tabs | Off (spaces) |
 | Spaces for Tab | 4 |
 | Spell Check Language | English |
+| Enable style & grammar checks (picky mode) | Off |
 
 ### Appearance
 
@@ -684,6 +944,7 @@ PurplePlatypus automatically saves and restores:
 | Cut | ⌘X | Ctrl+X |
 | Copy | ⌘C | Ctrl+C |
 | Paste | ⌘V | Ctrl+V |
+| Improve Writing (AI) | ⌥⌘I | Ctrl+Alt+I |
 
 ### Search
 
@@ -693,6 +954,7 @@ PurplePlatypus automatically saves and restores:
 | Replace | ⌘R | Ctrl+R |
 | Find in Preview | ⇧⌘F | Ctrl+Shift+F |
 | Go to Line | ⇧⌘J | Ctrl+Shift+J |
+| Go Back | ⌘K | Ctrl+K |
 
 ### Markdown Formatting
 
@@ -706,9 +968,9 @@ PurplePlatypus automatically saves and restores:
 | Image | ⌘G | Ctrl+G |
 | Table | ⌘T | Ctrl+T |
 | Footnote | ⇧⌥⌘F | Ctrl+Alt+Shift+F |
-| Inline Code | ⌘\` | Ctrl+\` |
-| Block Code | ⌥⌘\` | Ctrl+Alt+\` |
-| Inline Math | ⇧⌘M | Ctrl+Shift+M |
+| Inline Code | ⌥⌘\` | Ctrl+Alt+\` |
+| Block Code | ⇧⌥⌘\` | Ctrl+Alt+Shift+\` |
+| Inline Math | ⌥⌘M | Ctrl+Alt+M |
 | Block Math | ⇧⌥⌘M | Ctrl+Alt+Shift+M |
 | Block Quote | ⇧⌘B | Ctrl+Shift+B |
 | Ordered List | ⇧⌘O | Ctrl+Shift+O |
@@ -744,10 +1006,11 @@ PurplePlatypus automatically saves and restores:
 | File | Location | Purpose |
 |------|----------|---------|
 | App settings | `~/.config/glowingcat/purpleplatypus-settings.json` | Editor settings, fonts, appearance, window state, recent files |
-| AI settings | `~/.config/glowingcat/ai-settings.json` | LLM vendor, model, API key, AI fonts, chat colors |
+| AI settings | `~/.config/glowingcat/ai-settings.json` | LLM vendor, model, API key, web search provider and key, AI fonts, chat colors |
 | Generic vendor config | `~/.config/glowingcat/generic.yml` | Custom LLM API configuration |
 | User dictionary | `~/.config/glowingcat/purpleplatypus/user-dictionary.txt` | Custom words added to spell checker |
 | Language packs | `~/.config/glowingcat/purpleplatypus/languages/` | Downloaded LanguageTool language JARs |
+| Emoji cache | `~/.config/glowingcat/purpleplatypus/emoji-cache/` | Emoji images downloaded for HTML export |
 
 The `~/.config/glowingcat` folder and its settings files are readable only by your user account, because the AI settings can contain API keys. Settings files from older versions, stored directly in your home folder, are moved here automatically the first time the app runs.
 
@@ -767,13 +1030,13 @@ The `~/.config/glowingcat` folder and its settings files are readable only by yo
 
 **macOS:**
 - Menu bar is displayed in the system menu bar
-- About, Settings, and Quit are in the PurplePlatypus menu
+- About, Settings, and Quit are in the PurplePlatypus menu; AI Settings and License Key are in the Help menu
 - Native file dialogs
 - Command (⌘) key shortcuts
 
 **Windows:**
 - Native Windows look and feel
-- PurplePlatypus menu contains About, Settings, AI Settings, License Key, and Quit
+- PurplePlatypus menu contains About, Settings, AI Settings, License Key, and Quit (AI Settings and License Key are also in the Help menu)
 
 **Linux:**
 - GTK look and feel
@@ -843,13 +1106,13 @@ You may report issues and request new features using our [GitHub issue tracker](
 ---
 ## License Key
 
-PurplePlatypus is free and open source software, but a license key helps support its continued development. Entering a key unlocks the ability to remove the registration reminder and shows your support for the project.
+PurplePlatypus is free and open source software, but a license key helps support its continued development. Entering a key removes the registration reminder and shows your support for the project. To buy one, use Help menu -> Purchase License Key...
 
 ### Entering Your License Key
 
 1. Open the **License Key** dialog:
-   - **macOS:** File menu -> License Key
-   - **Windows/Linux:** PurplePlatypus menu -> License Key
+   - **All platforms:** Help menu -> License Key...
+   - **Windows/Linux:** also PurplePlatypus menu -> License Key...
 2. Paste the email that you used to purchase the license key and the 16 character license key into the fields of the dialog.
 3. If the email and license key are valid, the  **Save** button will activate.  Click it to save your license key in your settings file.
 
