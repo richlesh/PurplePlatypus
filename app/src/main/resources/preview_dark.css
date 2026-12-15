@@ -150,7 +150,8 @@ img {
     margin: 12px 0;
 }
 
-img[width] {
+img[width],
+img[style*="width"] {
     max-width: none;
 }
 

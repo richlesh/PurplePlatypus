@@ -93,13 +93,19 @@ public class FigureNodeRenderer implements NodeRenderer {
      * Renders each image as its own {@code <figure>} inside a {@code <div class="figure-row">}
      * flex container. Images whose caption should show get a {@code <figcaption>}. A percentage
      * width is applied to the figure (the CSS makes the image fill it), so {@code {width=32%}}
-     * still means 32% of the row.
+     * still means 32% of the row. Images {@link ImageCaptions#MIN_WIDTH_PX} wide or less are
+     * written as plain images, without a figure.
      */
     private void renderFigureRow(List<Node> items) {
         html.line();
         html.tag("div", Map.of("class", "figure-row"));
         for (Node item : items) {
             Image image = imageOf(item);
+            // Small images (icons, badges) stay plain <img> tags in the row
+            if (ImageCaptions.isSmall(image, baseDir.get())) {
+                context.render(item);
+                continue;
+            }
             String width = ImageCaptions.attribute(image, "width");
             if (width != null && PERCENT.matcher(width.trim()).matches()) {
                 html.tag("figure", Map.of("style", "flex-basis: " + width.trim()));
@@ -224,7 +230,48 @@ public class FigureNodeRenderer implements NodeRenderer {
                     hasBreak = ImageCaptions.isBreak(c);
                 }
                 if (hasBreak) attributes.put("alt", ImageCaptions.altAttribute(image));
+                applySize(attributes);
             }
+        }
+
+        private static final java.util.regex.Pattern LENGTH = java.util.regex.Pattern.compile(
+                "(?i)\\s*(\\d+(?:\\.\\d+)?|\\.\\d+)\\s*(px|cm|mm|in|inch|pt|pc|em|rem|%)?\\s*");
+
+        /**
+         * Makes Pandoc-style {@code {width=...}} / {@code {height=...}} values work in HTML. The
+         * {@code width}/{@code height} attributes only understand pixels and percentages, so a
+         * value such as {@code 2in} would be read as 2 pixels: those move to the {@code style}
+         * attribute instead. Plain numbers and {@code px} stay attributes (without "px"), and
+         * percentages stay attributes so figure rows can size the figure instead.
+         */
+        static void applySize(Map<String, String> attributes) {
+            StringBuilder style = new StringBuilder();
+            for (String name : new String[] {"width", "height"}) {
+                String css = cssLength(attributes.get(name));
+                if (css == null) continue;
+                if (css.endsWith("px")) {
+                    attributes.put(name, css.substring(0, css.length() - 2));
+                } else if (css.endsWith("%")) {
+                    attributes.put(name, css);
+                } else {
+                    attributes.remove(name);
+                    style.append(name).append(": ").append(css).append("; ");
+                }
+            }
+            if (style.length() > 0) {
+                String old = attributes.get("style");
+                attributes.put("style", (old == null || old.isBlank() ? "" : old.trim() + "; ") + style.toString().trim());
+            }
+        }
+
+        /** A Pandoc length as CSS ({@code 100} -> {@code 100px}, {@code 2inch} -> {@code 2in}), or null if invalid. */
+        static String cssLength(String value) {
+            if (value == null) return null;
+            java.util.regex.Matcher m = LENGTH.matcher(value);
+            if (!m.matches()) return null;
+            String unit = m.group(2) == null ? "px" : m.group(2).toLowerCase(java.util.Locale.ROOT);
+            if (unit.equals("inch")) unit = "in";
+            return m.group(1) + unit;
         }
     }
 

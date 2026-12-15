@@ -96,6 +96,15 @@ public final class ImageCaptions {
         return w < 0 || w > MIN_WIDTH_PX;
     }
 
+    /**
+     * True if the image is known to display at {@link #MIN_WIDTH_PX} or narrower. Such images
+     * are rendered as plain {@code <img>} tags, never inside a {@code <figure>}.
+     */
+    public static boolean isSmall(Image image, File baseDir) {
+        double w = widthPx(image, baseDir);
+        return w >= 0 && w <= MIN_WIDTH_PX;
+    }
+
     /** Display width in CSS pixels, or -1 if it can't be determined. */
     static double widthPx(Image image, File baseDir) {
         Map<String, String> attrs = attributes(image);
@@ -114,12 +123,19 @@ public final class ImageCaptions {
         return natural != null ? natural[0] : -1;
     }
 
-    /** Converts "200", "200px", "2in", "5cm", "100pt" to CSS pixels; -1 if unparseable. */
+    /**
+     * Converts "200", "200px", "2in", "2inch", "5cm", "100pt", "8em" to CSS pixels; -1 if
+     * unparseable. {@code em} and {@code rem} count as 16px, the browser default font size.
+     */
     static double lengthPx(String value) {
         String v = value.trim().toLowerCase();
         double mult = 1;
         if (v.endsWith("px")) v = v.substring(0, v.length() - 2);
+        else if (v.endsWith("inch")) { v = v.substring(0, v.length() - 4); mult = 96; }
         else if (v.endsWith("in")) { v = v.substring(0, v.length() - 2); mult = 96; }
+        else if (v.endsWith("rem")) { v = v.substring(0, v.length() - 3); mult = 16; }
+        else if (v.endsWith("em")) { v = v.substring(0, v.length() - 2); mult = 16; }
+        else if (v.endsWith("pc")) { v = v.substring(0, v.length() - 2); mult = 16; }
         else if (v.endsWith("cm")) { v = v.substring(0, v.length() - 2); mult = 96 / 2.54; }
         else if (v.endsWith("mm")) { v = v.substring(0, v.length() - 2); mult = 96 / 25.4; }
         else if (v.endsWith("pt")) { v = v.substring(0, v.length() - 2); mult = 96.0 / 72; }
@@ -131,10 +147,64 @@ public final class ImageCaptions {
         }
     }
 
-    /** Natural {width, height} of a local image file, or null if unknown. */
+    /**
+     * Downloader for web images, set only while an export renders (see {@link #withWebImages}).
+     * The live preview never downloads, so web images there count as wide.
+     */
+    private static final ThreadLocal<java.util.function.Function<String, byte[]>> WEB_FETCHER = new ThreadLocal<>();
+
+    /**
+     * Runs {@code body} with web images measured by downloading them through {@code fetcher},
+     * so small web images (such as SVG badges) aren't put in figures. For exports only.
+     */
+    public static <T> T withWebImages(java.util.function.Function<String, byte[]> fetcher,
+                                      java.util.function.Supplier<T> body) {
+        java.util.function.Function<String, byte[]> old = WEB_FETCHER.get();
+        WEB_FETCHER.set(fetcher);
+        try {
+            return body.get();
+        } finally {
+            if (old == null) WEB_FETCHER.remove(); else WEB_FETCHER.set(old);
+        }
+    }
+
+    /** Natural size of a downloaded image: SVG from its root tag, bitmaps from their header. */
+    private static double[] webImageSize(String url) {
+        java.util.function.Function<String, byte[]> fetcher = WEB_FETCHER.get();
+        if (fetcher == null) return null;
+        double[] size = SIZE_CACHE.computeIfAbsent("web|" + url, k -> {
+            byte[] data = fetcher.apply(url);
+            if (data == null || data.length == 0) return UNKNOWN;
+            String head = new String(data, 0, Math.min(data.length, 4096), StandardCharsets.UTF_8);
+            if (head.contains("<svg")) {
+                double[] d = svgNaturalSize(new String(data, StandardCharsets.UTF_8));
+                return d != null ? d : UNKNOWN;
+            }
+            try (javax.imageio.stream.ImageInputStream in = javax.imageio.ImageIO.createImageInputStream(
+                    new java.io.ByteArrayInputStream(data))) {
+                java.util.Iterator<javax.imageio.ImageReader> readers = javax.imageio.ImageIO.getImageReaders(in);
+                if (readers.hasNext()) {
+                    javax.imageio.ImageReader r = readers.next();
+                    try {
+                        r.setInput(in);
+                        return new double[] {r.getWidth(0), r.getHeight(0)};
+                    } finally {
+                        r.dispose();
+                    }
+                }
+            } catch (Exception e) {
+                // unknown
+            }
+            return UNKNOWN;
+        });
+        return size.length == 2 ? size : null;
+    }
+
+    /** Natural {width, height} of a local image file (or, during export, a web image), or null if unknown. */
     private static double[] naturalSize(String dest, File baseDir) {
         if (dest == null || dest.isEmpty()) return null;
         String lower = dest.toLowerCase();
+        if (lower.startsWith("http://") || lower.startsWith("https://")) return webImageSize(dest);
         if (lower.matches("^[a-z][a-z0-9+.-]*:.*") && !lower.startsWith("file:")) return null;
         String path = dest;
         if (lower.startsWith("file:")) {

@@ -129,11 +129,7 @@ public class PreviewPanel extends JPanel {
                             javafx.application.Platform.runLater(() -> {
                                 webEngine.executeScript("history.back();");
                             });
-                            try {
-                                java.awt.Desktop.getDesktop().browse(new java.net.URI(newUrl));
-                            } catch (Exception ex) {
-                                // Silently fail
-                            }
+                            com.glowingcat.aichat.BrowserLauncher.open(newUrl);
                         }
                     });
                     // Prevent the WebView from opening new windows (e.g. "Open Image in
@@ -222,10 +218,8 @@ public class PreviewPanel extends JPanel {
                         mdLinkNavigationCallback.accept(desc);
                     }
                 } else {
-                    try {
-                        java.awt.Desktop.getDesktop().browse(e.getURL().toURI());
-                    } catch (Exception ex) {
-                        // Silently fail
+                    if (e.getURL() != null) {
+                        com.glowingcat.aichat.BrowserLauncher.open(e.getURL().toString());
                     }
                 }
             }
@@ -504,7 +498,7 @@ public class PreviewPanel extends JPanel {
      * Builds styled HTML from the given body content.
      * When called for export, includes all libraries (MathJax, highlight.js, mermaid).
      */
-    public String getStyledHtml(String bodyHtml, File currentFile, Preferences preferences, boolean forExport) {
+    public static String getStyledHtml(String bodyHtml, File currentFile, Preferences preferences, boolean forExport) {
         return getStyledHtml(bodyHtml, currentFile, preferences, forExport, null);
     }
 
@@ -513,7 +507,19 @@ public class PreviewPanel extends JPanel {
      * When markdown source is provided, conditionally includes libraries based on content.
      * When forExport is true or markdown is null, includes all libraries.
      */
-    public String getStyledHtml(String bodyHtml, File currentFile, Preferences preferences, boolean forExport, String markdown) {
+    public static String getStyledHtml(String bodyHtml, File currentFile, Preferences preferences, boolean forExport, String markdown) {
+        return getStyledHtml(bodyHtml, currentFile, preferences, forExport, markdown, false, false);
+    }
+
+    /**
+     * Builds styled HTML, as {@link #getStyledHtml(String, File, Preferences, boolean, String)},
+     * with two HTML export options.
+     *
+     * @param mathConverted the body's math is already MathML, so MathJax is not included
+     * @param offline       leave out links to CDN scripts (the bundled copies are embedded instead)
+     */
+    public static String getStyledHtml(String bodyHtml, File currentFile, Preferences preferences, boolean forExport,
+                                String markdown, boolean mathConverted, boolean offline) {
         // Replace keyboard/symbol glyphs (⌘ ⇧ ⌥ ⌃ etc.) with inline SVG so they survive
         // JavaFX WebView's print/PDF pipeline, which does not perform on-screen font fallback.
         bodyHtml = com.glowingcat.aichat.SymbolReplacer.replaceSymbols(bodyHtml);
@@ -555,6 +561,9 @@ public class PreviewPanel extends JPanel {
         if (forExport) {
             needsMermaid = bodyHtml.contains("language-mermaid");
         }
+        if (mathConverted) {
+            needsMathJax = false;
+        }
         // The lightbox enlarges images and Mermaid diagrams. Exports only need it when the
         // document has one of those (emoji and keyboard-symbol images don't count).
         boolean needsLightbox = !forExport || needsMermaid || hasContentImages(bodyHtml);
@@ -585,9 +594,11 @@ public class PreviewPanel extends JPanel {
             if (forExport) {
                 sb.append("<style>").append(WebResources.highlightCss(dark)).append("</style>");
                 sb.append("<script>").append(WebResources.highlightJs()).append("</script>");
-                sb.append("<script src=\"https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11/build/highlight.min.js\"></script>");
-                // The CDN build doesn't know the Codegen and CPUSim64 languages, so add their definitions
-                sb.append("<script>").append(WebResources.highlightExtraLanguagesJs()).append("</script>");
+                if (!offline) {
+                    sb.append("<script src=\"https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11/build/highlight.min.js\"></script>");
+                    // The CDN build doesn't know the Codegen and CPUSim64 languages, so add their definitions
+                    sb.append("<script>").append(WebResources.highlightExtraLanguagesJs()).append("</script>");
+                }
             } else {
                 sb.append("<style>").append(WebResources.highlightCss(dark)).append("</style>");
                 sb.append("<script>").append(WebResources.highlightJs()).append("</script>");
@@ -901,11 +912,7 @@ public class PreviewPanel extends JPanel {
          * Opens the URL in the system browser without navigating the WebView.
          */
         public void openLink(String url) {
-            try {
-                java.awt.Desktop.getDesktop().browse(new java.net.URI(url));
-            } catch (Exception ex) {
-                // Silently fail
-            }
+            com.glowingcat.aichat.BrowserLauncher.open(url);
         }
 
         /**

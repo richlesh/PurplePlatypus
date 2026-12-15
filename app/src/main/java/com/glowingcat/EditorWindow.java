@@ -335,6 +335,28 @@ public class EditorWindow {
         w.ensureFocusInThisWindow();
     }
 
+    /**
+     * Makes this window active with keyboard focus in the editor after a file
+     * drop. A drag from Finder (or another app) leaves that app active on macOS,
+     * so the window shows the inserted link but doesn't receive keystrokes, and
+     * Swing may still report the editor as focused, so clicking doesn't help.
+     * Asking macOS to bring the app forward and then moving focus explicitly
+     * fixes that.
+     */
+    private void activateAfterDrop() {
+        try {
+            if (Desktop.isDesktopSupported()
+                    && Desktop.getDesktop().isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) {
+                Desktop.getDesktop().requestForeground(true);
+            }
+        } catch (Exception ex) {
+            // Not supported on this platform; toFront() below is the fallback
+        }
+        frame.toFront();
+        refreshMenuBar();
+        editorPane.requestFocusInWindow();
+    }
+
     /** If keyboard focus is not inside this frame, move it to the last focused component (or the editor). */
     private void ensureFocusInThisWindow() {
         Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
@@ -711,7 +733,8 @@ public class EditorWindow {
 
         JMenuItem blockQuoteItem = new JMenuItem(Messages.get("menu.markdown.blockQuote"));
         blockQuoteItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_B, shortcutMask | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
-        blockQuoteItem.addActionListener(e -> prefixLines("> "));
+        blockQuoteItem.addActionListener(e -> applyEdit(MarkdownToggle.toggleBlockQuote(
+                editorPane.getText(), editorPane.getSelectionStart(), editorPane.getSelectionEnd())));
 
         JMenuItem inlineCodeItem = new JMenuItem(Messages.get("menu.markdown.inlineCode"));
         inlineCodeItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_BACK_QUOTE, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
@@ -790,6 +813,15 @@ public class EditorWindow {
         markdownMenu.add(h6Item);
         markdownMenu.addSeparator();
         markdownMenu.add(hrItem);
+        markdownMenu.addSeparator();
+        JMenu checkStrictMenu = new JMenu(Messages.get("strict.menu"));
+        JMenuItem strictGitHubItem = new JMenuItem(Messages.get("strict.github"));
+        strictGitHubItem.addActionListener(e -> checkStrict(StrictChecker.Profile.GITHUB));
+        JMenuItem strictMarkdownItem = new JMenuItem(Messages.get("strict.markdown"));
+        strictMarkdownItem.addActionListener(e -> checkStrict(StrictChecker.Profile.MARKDOWN));
+        checkStrictMenu.add(strictGitHubItem);
+        checkStrictMenu.add(strictMarkdownItem);
+        markdownMenu.add(checkStrictMenu);
 
         menuBar.add(markdownMenu);
 
@@ -995,6 +1027,13 @@ public class EditorWindow {
             });
         }
 
+        // On Linux, a Ctrl+Alt shortcut can also type a character, because many
+        // keyboard layouts treat Ctrl+Alt as AltGr. For Ctrl+Alt+` (Inline Code)
+        // that typed backtick reaches RSyntaxTextArea, which wraps the selection
+        // in backticks a second time. Swallow the character typed by any key
+        // press that matched a menu accelerator.
+        installAcceleratorCharFilter(menuBar);
+
         // Enable/disable formatting items based on selection
         editorPane.addCaretListener(e -> {
             boolean hasSelection = e.getDot() != e.getMark();
@@ -1005,6 +1044,60 @@ public class EditorWindow {
             subscriptItem.setEnabled(hasSelection);
             insItem.setEnabled(hasSelection);
         });
+    }
+
+    /**
+     * Stops a menu shortcut from also typing a character into the editor. When a
+     * key press with Ctrl, Alt, or Meta matches a menu item's accelerator, the
+     * KEY_TYPED event that follows it is consumed before RSyntaxTextArea sees it.
+     * Key presses that match no accelerator (e.g. AltGr characters) are untouched.
+     */
+    private void installAcceleratorCharFilter(JMenuBar menuBar) {
+        final boolean[] swallowNextTyped = {false};
+        editorPane.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override
+            public void keyPressed(java.awt.event.KeyEvent e) {
+                int mods = e.getModifiersEx() & (java.awt.event.InputEvent.CTRL_DOWN_MASK
+                        | java.awt.event.InputEvent.ALT_DOWN_MASK | java.awt.event.InputEvent.META_DOWN_MASK);
+                swallowNextTyped[0] = mods != 0
+                        && hasAccelerator(menuBar, KeyStroke.getKeyStrokeForEvent(e));
+            }
+
+            @Override
+            public void keyTyped(java.awt.event.KeyEvent e) {
+                if (swallowNextTyped[0]) {
+                    swallowNextTyped[0] = false;
+                    e.consume();
+                }
+            }
+
+            @Override
+            public void keyReleased(java.awt.event.KeyEvent e) {
+                swallowNextTyped[0] = false;
+            }
+        });
+    }
+
+    /** Returns true if any menu item in {@code menuBar} (including submenus) uses {@code ks}. */
+    static boolean hasAccelerator(JMenuBar menuBar, KeyStroke ks) {
+        for (int i = 0; i < menuBar.getMenuCount(); i++) {
+            JMenu menu = menuBar.getMenu(i);
+            if (menu != null && hasAccelerator(menu, ks)) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasAccelerator(JMenu menu, KeyStroke ks) {
+        for (int i = 0; i < menu.getItemCount(); i++) {
+            JMenuItem item = menu.getItem(i);
+            if (item == null) continue;
+            if (item instanceof JMenu sub) {
+                if (hasAccelerator(sub, ks)) return true;
+            } else if (ks.equals(item.getAccelerator())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void buildLayout() {
@@ -1692,6 +1785,9 @@ public class EditorWindow {
                         editorPane.replaceSelection(markdown.toString());
                     }
                     dtde.dropComplete(true);
+                    if (markdown.length() > 0) {
+                        SwingUtilities.invokeLater(() -> activateAfterDrop());
+                    }
                 } catch (UnsupportedFlavorException | IOException ex) {
                     dtde.dropComplete(false);
                 }
@@ -2346,6 +2442,111 @@ public class EditorWindow {
         dialog.setVisible(true);
     }
 
+    // --- Check Strict ---
+
+    /**
+     * Markdown > Check Strict: lists the parts of the selection (or the whole document, if
+     * nothing is selected) that GitHub, or the plain CommonMark spec, doesn't render the way
+     * PurplePlatypus does. A selection is widened to whole lines. Clicking a problem selects
+     * it in the editor.
+     */
+    private void checkStrict(StrictChecker.Profile profile) {
+        String all = editorPane.getText();
+        int from = 0, to = all.length();
+        int selStart = editorPane.getSelectionStart(), selEnd = editorPane.getSelectionEnd();
+        if (selEnd > selStart) {
+            from = all.lastIndexOf('\n', selStart - 1) + 1;
+            int effEnd = all.charAt(selEnd - 1) == '\n' ? selEnd - 1 : selEnd;
+            int nl = all.indexOf('\n', effEnd);
+            to = nl < 0 ? all.length() : nl;
+        }
+        final int base = from;
+        java.util.List<StrictChecker.Issue> issues = StrictChecker.check(all.substring(from, to), profile);
+        String profileName = Messages.get(profile == StrictChecker.Profile.GITHUB ? "strict.github" : "strict.markdown");
+        String title = Messages.get("strict.menu") + ": " + profileName;
+
+        if (issues.isEmpty()) {
+            JOptionPane.showMessageDialog(frame, Messages.get("strict.none", profileName), title,
+                    JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        Object[][] rows = new Object[issues.size()][3];
+        for (int i = 0; i < issues.size(); i++) {
+            StrictChecker.Issue is = issues.get(i);
+            int at = base + is.offset();
+            rows[i][0] = lineNumberAt(all, at);
+            rows[i][1] = is.args().length == 0 ? Messages.get(is.key()) : Messages.get(is.key(), is.args());
+            String excerpt = all.substring(at, Math.min(all.length(), at + is.length()));
+            int nl = excerpt.indexOf('\n');
+            if (nl >= 0) excerpt = excerpt.substring(0, nl) + " \u2026";
+            if (excerpt.length() > 80) excerpt = excerpt.substring(0, 80) + "\u2026";
+            rows[i][2] = excerpt;
+        }
+        String[] columns = {Messages.get("strict.col.line"), Messages.get("strict.col.problem"),
+                Messages.get("strict.col.text")};
+        javax.swing.table.DefaultTableModel model = new javax.swing.table.DefaultTableModel(rows, columns) {
+            @Override public boolean isCellEditable(int r, int c) { return false; }
+            @Override public Class<?> getColumnClass(int c) { return c == 0 ? Integer.class : String.class; }
+        };
+        JTable table = new JTable(model);
+        table.setAutoCreateRowSorter(true);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.getColumnModel().getColumn(0).setPreferredWidth(50);
+        table.getColumnModel().getColumn(1).setPreferredWidth(420);
+        table.getColumnModel().getColumn(2).setPreferredWidth(260);
+
+        Runnable jump = () -> {
+            int viewRow = table.getSelectedRow();
+            if (viewRow < 0) return;
+            StrictChecker.Issue is = issues.get(table.convertRowIndexToModel(viewRow));
+            int len = editorPane.getDocument().getLength();
+            int start = Math.max(0, Math.min(base + is.offset(), len));
+            int end = Math.max(start, Math.min(start + is.length(), len));
+            editorPane.setCaretPosition(start);
+            editorPane.moveCaretPosition(end);
+            frame.toFront();
+            editorPane.requestFocusInWindow();
+            scrollEditorToCaret();
+        };
+        // A single click jumps, so the list can be stepped through with the mouse
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (table.rowAtPoint(e.getPoint()) >= 0) jump.run();
+            }
+        });
+
+        JDialog dialog = new JDialog(frame, Messages.get("strict.title", title, issues.size()), false);
+        JButton goToBtn = new JButton(Messages.get("strict.goTo"));
+        goToBtn.addActionListener(e -> jump.run());
+        JButton closeBtn = new JButton(Messages.get("strict.close"));
+        closeBtn.addActionListener(e -> dialog.dispose());
+        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosed(java.awt.event.WindowEvent e) {
+                restoreMainWindow();
+            }
+        });
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttons.add(goToBtn);
+        buttons.add(closeBtn);
+        JPanel main = new JPanel(new BorderLayout(8, 8));
+        main.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        main.add(new JScrollPane(table), BorderLayout.CENTER);
+        main.add(buttons, BorderLayout.SOUTH);
+        dialog.setContentPane(main);
+        dialog.setSize(800, 360);
+        dialog.setLocationRelativeTo(frame);
+        dialog.setModalityType(java.awt.Dialog.ModalityType.MODELESS);
+        dialog.setVisible(true);
+    }
+
+    /** 1-based line number of a text offset. */
+    private static int lineNumberAt(String text, int offset) {
+        int line = 1;
+        for (int i = 0; i < offset && i < text.length(); i++) if (text.charAt(i) == '\n') line++;
+        return line;
+    }
+
     /** Moves the editor caret to the link under the selected results row. */
     private void jumpToSelectedBrokenLink(JTable table, java.util.List<BrokenLink> broken) {
         int viewRow = table.getSelectedRow();
@@ -2991,47 +3192,74 @@ public class EditorWindow {
 
     private void exportHtml() {
         // Ask for the export options first, then for the file name.
+        JCheckBox selfContainedBox = new JCheckBox(Messages.get("export.html.selfContained"));
         JCheckBox embedBox = new JCheckBox(Messages.get("export.html.embedImages"));
+        JCheckBox embedSvgBox = new JCheckBox(Messages.get("export.html.embedSvg"));
         JCheckBox embedStylesBox = new JCheckBox(Messages.get("export.html.embedStyles"));
+        JCheckBox mathMlBox = new JCheckBox(Messages.get("export.html.mathMl"));
+        JCheckBox mermaidSvgBox = new JCheckBox(Messages.get("export.html.mermaidSvg"));
         JCheckBox convertLinksBox = new JCheckBox(Messages.get("export.html.convertMdLinks"));
+        JCheckBox[] parts = {embedBox, embedSvgBox, embedStylesBox, mathMlBox, mermaidSvgBox};
+
+        // "Self-Contained" turns all the embedding options on or off, and shows as
+        // checked only while all of them are on.
+        final boolean[] syncing = {false};
+        selfContainedBox.addActionListener(e -> {
+            syncing[0] = true;
+            for (JCheckBox b : parts) b.setSelected(selfContainedBox.isSelected());
+            syncing[0] = false;
+        });
+        for (JCheckBox b : parts) {
+            b.addItemListener(e -> {
+                if (syncing[0]) return;
+                boolean all = true;
+                for (JCheckBox p : parts) all &= p.isSelected();
+                selfContainedBox.setSelected(all);
+            });
+        }
+
         JPanel optionsPanel = new JPanel();
         optionsPanel.setLayout(new BoxLayout(optionsPanel, BoxLayout.Y_AXIS));
-        embedBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-        embedStylesBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        selfContainedBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        optionsPanel.add(selfContainedBox);
+        for (JCheckBox b : parts) {
+            b.setAlignmentX(Component.LEFT_ALIGNMENT);
+            b.setBorder(BorderFactory.createEmptyBorder(0, 20, 0, 0));
+            optionsPanel.add(b);
+        }
+        optionsPanel.add(Box.createVerticalStrut(6));
         convertLinksBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-        optionsPanel.add(embedBox);
-        optionsPanel.add(embedStylesBox);
         optionsPanel.add(convertLinksBox);
+
         JOptionPane optionPane = new JOptionPane(optionsPanel, JOptionPane.PLAIN_MESSAGE,
                 JOptionPane.OK_CANCEL_OPTION);
         JDialog optionsDialog = optionPane.createDialog(frame, Messages.get("menu.file.export") + " HTML");
         optionsDialog.setVisible(true);
         optionsDialog.dispose();
         if (!Integer.valueOf(JOptionPane.OK_OPTION).equals(optionPane.getValue())) return;
-        boolean embedImgs = embedBox.isSelected();
-        boolean embedCss = embedStylesBox.isSelected();
-        boolean convertLinks = convertLinksBox.isSelected();
+        HtmlExportProcessor.Options options = new HtmlExportProcessor.Options(
+                embedBox.isSelected(), embedSvgBox.isSelected(), embedStylesBox.isSelected(),
+                mathMlBox.isSelected(), mermaidSvgBox.isSelected(), convertLinksBox.isSelected());
         // On macOS a native save panel opened while the options dialog's window is still
         // closing can dismiss itself at once (returning null). Give the window time to close.
-        javax.swing.Timer openSave = new javax.swing.Timer(250,
-                ev -> exportHtmlToFile(embedImgs, embedCss, convertLinks));
+        javax.swing.Timer openSave = new javax.swing.Timer(250, ev -> exportHtmlToFile(options));
         openSave.setRepeats(false);
         openSave.start();
     }
 
-    private void exportHtmlToFile(boolean embedImgs, boolean embedCss, boolean convertLinks) {
+    private void exportHtmlToFile(HtmlExportProcessor.Options options) {
         // Keep the accelerator de-duplication active while the Save dialog is up.
         acceleratorActionInProgress = true;
         try {
             frame.toFront();
-            exportHtmlSave(embedImgs, embedCss, convertLinks);
+            exportHtmlSave(options);
         } finally {
             acceleratorActionInProgress = false;
             lastAcceleratorActionTime = System.currentTimeMillis();
         }
     }
 
-    private void exportHtmlSave(boolean embedImgs, boolean embedCss, boolean convertLinks) {
+    private void exportHtmlSave(HtmlExportProcessor.Options options) {
         FileDialog dialog = new FileDialog(frame, Messages.get("menu.file.export") + " HTML", FileDialog.SAVE);
         if (currentFile != null) {
             dialog.setDirectory(currentFile.getParent());
@@ -3046,207 +3274,41 @@ public class EditorWindow {
         String chosenDir = dialog.getDirectory();
         String chosenFile = dialog.getFile();
         dialog.dispose();
-        if (chosenFile != null) {
-            File outFile = new File(chosenDir, chosenFile);
-            if (!outFile.getName().contains(".")) {
-                outFile = new File(outFile.getAbsolutePath() + ".html");
-            }
-            String body = getRenderedHtml();
-            if (embedImgs) {
-                body = embedImages(body);
-            }
-            if (embedCss) {
-                body = embedImportedStylesheets(body);
-            }
-            if (convertLinks) {
-                body = convertMdLinksToHtml(body);
-            }
-            String html = previewPanel.getStyledHtml(body, currentFile, preferences, true, editorPane.getText());
-            try {
-                Files.writeString(outFile.toPath(), html, StandardCharsets.UTF_8);
-            } catch (IOException ex) {
-                JOptionPane.showMessageDialog(frame, Messages.get("msg.error", ex.getMessage()),
-                        Messages.get("msg.error"), JOptionPane.ERROR_MESSAGE);
-            }
-        }
-    }
+        if (chosenFile == null) return;
+        File chosen = new File(chosenDir, chosenFile);
+        final File outFile = chosen.getName().contains(".") ? chosen : new File(chosen.getAbsolutePath() + ".html");
 
-    /**
-     * Replaces {@code @import} rules inside {@code <style>} blocks with the contents of the
-     * imported local stylesheet (resolved relative to the document, and nested imports
-     * relative to the importing file). An import with a media list is wrapped in
-     * {@code @media}. Remote imports and files that cannot be read are left unchanged.
-     */
-    private String embedImportedStylesheets(String html) {
-        if (currentFile == null || currentFile.getParentFile() == null) return html;
-        File baseDir = currentFile.getParentFile();
-        java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("(<style\\b[^>]*>)(.*?)(</style>)",
-                        java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL)
-                .matcher(html);
-        StringBuilder sb = new StringBuilder();
-        while (m.find()) {
-            String css = inlineCssImports(m.group(2), baseDir, 0);
-            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(m.group(1) + css + m.group(3)));
-        }
-        m.appendTail(sb);
-        return sb.toString();
-    }
+        final String markdown = editorPane.getText();
+        final File source = currentFile;
 
-    private static final java.util.regex.Pattern CSS_IMPORT = java.util.regex.Pattern.compile(
-            "@import\\s+(?:url\\(\\s*(['\"]?)([^'\")]+)\\1\\s*\\)|(['\"])([^'\"]+)\\3)\\s*([^;]*);",
-            java.util.regex.Pattern.CASE_INSENSITIVE);
+        // Downloads and the Math/Mermaid conversion take a while, and the conversion uses a
+        // JavaFX window that calls back into the event thread on macOS, so work off the EDT.
+        frame.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        new SwingWorker<DocumentExporter.HtmlResult, Void>() {
+            @Override
+            protected DocumentExporter.HtmlResult doInBackground() throws IOException {
+                DocumentExporter.HtmlResult r = DocumentExporter.exportHtml(markdown, source, options,
+                        preferences, DocumentExporter.defaultFetcher());
+                Files.writeString(outFile.toPath(), r.html(), StandardCharsets.UTF_8);
+                return r;
+            }
 
-    private static String inlineCssImports(String css, File baseDir, int depth) {
-        if (depth > 5) return css;
-        java.util.regex.Matcher m = CSS_IMPORT.matcher(css);
-        StringBuilder sb = new StringBuilder();
-        while (m.find()) {
-            String ref = (m.group(2) != null ? m.group(2) : m.group(4)).trim();
-            String media = m.group(5).trim();
-            String replacement = m.group();
-            if (!ref.matches("(?i)^[a-z][a-z0-9+.-]*:.*") && !ref.startsWith("//")) {
+            @Override
+            protected void done() {
+                frame.setCursor(Cursor.getDefaultCursor());
                 try {
-                    File f = new File(java.net.URLDecoder.decode(ref.replace("+", "%2B"), StandardCharsets.UTF_8));
-                    if (!f.isAbsolute()) f = new File(baseDir, f.getPath());
-                    if (f.isFile()) {
-                        String content = Files.readString(f.toPath(), StandardCharsets.UTF_8);
-                        content = inlineCssImports(content, f.getParentFile(), depth + 1);
-                        replacement = media.isEmpty() ? content : "@media " + media + " {\n" + content + "\n}";
+                    if (!get().converted()) {
+                        JOptionPane.showMessageDialog(frame, Messages.get("export.html.convertFailed"),
+                                Messages.get("menu.file.export") + " HTML", JOptionPane.WARNING_MESSAGE);
                     }
-                } catch (IOException | IllegalArgumentException ex) {
-                    // Leave the @import in place
+                } catch (Exception ex) {
+                    Throwable cause = ex instanceof java.util.concurrent.ExecutionException && ex.getCause() != null
+                            ? ex.getCause() : ex;
+                    JOptionPane.showMessageDialog(frame, Messages.get("msg.error", cause.getMessage()),
+                            Messages.get("msg.error"), JOptionPane.ERROR_MESSAGE);
                 }
             }
-            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(replacement));
-        }
-        m.appendTail(sb);
-        return sb.toString();
-    }
-
-    /**
-     * Embeds local images in the HTML body. SVG files are inlined as {@code <svg>} markup;
-     * bitmap images become Base64 data URIs. Remote (http/https) images, existing data:
-     * URIs, and images that cannot be found or read are left unchanged.
-     */
-    private String embedImages(String html) {
-        if (currentFile == null || currentFile.getParentFile() == null) return html;
-        File baseDir = currentFile.getParentFile();
-        java.util.regex.Pattern srcPattern = java.util.regex.Pattern.compile("\\bsrc=\"([^\"]+)\"");
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("<img\\b[^>]*>").matcher(html);
-        StringBuilder sb = new StringBuilder();
-        while (m.find()) {
-            String tag = m.group();
-            String replacement = tag;
-            java.util.regex.Matcher sm = srcPattern.matcher(tag);
-            if (sm.find()) {
-                String src = sm.group(1);
-                String lower = src.toLowerCase();
-                if (!lower.startsWith("http://") && !lower.startsWith("https://") && !lower.startsWith("data:")) {
-                    try {
-                        String path;
-                        if (lower.startsWith("file:")) {
-                            path = new File(java.net.URI.create(src)).getPath();
-                        } else {
-                            path = java.net.URLDecoder.decode(src.replace("+", "%2B"), StandardCharsets.UTF_8);
-                        }
-                        File img = new File(path);
-                        if (!img.isAbsolute()) img = new File(baseDir, path);
-                        if (!img.isFile() && baseDir.getName().toLowerCase().endsWith(".textbundle")) {
-                            File inAssets = new File(new File(baseDir, "assets"), path);
-                            if (inAssets.isFile()) img = inAssets;
-                        }
-                        String mime = imageMimeType(img.getName());
-                        if (img.isFile() && mime != null) {
-                            if ("image/svg+xml".equals(mime)) {
-                                String svg = inlineSvg(Files.readString(img.toPath(), StandardCharsets.UTF_8), tag);
-                                if (svg != null) {
-                                    replacement = svg;
-                                } else {
-                                    replacement = tag.replace(src, "data:" + mime + ";base64,"
-                                            + java.util.Base64.getEncoder().encodeToString(Files.readAllBytes(img.toPath())));
-                                }
-                            } else {
-                                String uri = "data:" + mime + ";base64,"
-                                        + java.util.Base64.getEncoder().encodeToString(Files.readAllBytes(img.toPath()));
-                                replacement = tag.substring(0, sm.start(1)) + uri + tag.substring(sm.end(1));
-                            }
-                        }
-                    } catch (IOException | IllegalArgumentException ex) {
-                        // Leave the original link in place
-                    }
-                }
-            }
-            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(replacement));
-        }
-        m.appendTail(sb);
-        return sb.toString();
-    }
-
-    /**
-     * Returns the SVG document as inline markup (XML prolog, DOCTYPE and leading comments
-     * removed), carrying over width/height from the {@code <img>} tag and making it
-     * responsive otherwise. Returns null if no usable root {@code <svg>} element is found.
-     */
-    private static String inlineSvg(String svg, String imgTag) {
-        String s = svg.replaceFirst("^\\uFEFF", "")
-                .replaceAll("(?s)<\\?xml.*?\\?>", "")
-                .replaceAll("(?s)<!DOCTYPE.*?(\\[.*?\\])?\\s*>", "")
-                .replaceAll("(?s)<!--.*?-->", "")
-                .trim();
-        java.util.regex.Matcher root = java.util.regex.Pattern.compile("(?s)^<svg\\b([^>]*)>").matcher(s);
-        if (!root.find() || !s.toLowerCase().endsWith("</svg>")) return null;
-        String attrs = root.group(1);
-        boolean selfClosed = attrs.endsWith("/");
-        if (selfClosed) attrs = attrs.substring(0, attrs.length() - 1);
-        for (String name : new String[] {"width", "height"}) {
-            java.util.regex.Matcher im = java.util.regex.Pattern
-                    .compile("\\b" + name + "=\"([^\"]*)\"").matcher(imgTag);
-            if (im.find()) {
-                attrs = attrs.replaceAll("\\s" + name + "=\"[^\"]*\"", "");
-                attrs += " " + name + "=\"" + im.group(1) + "\"";
-            }
-        }
-        java.util.regex.Matcher alt = java.util.regex.Pattern.compile("\\balt=\"([^\"]*)\"").matcher(imgTag);
-        if (alt.find() && !attrs.contains("aria-label=")) {
-            attrs += " role=\"img\" aria-label=\"" + alt.group(1) + "\"";
-        }
-        if (!attrs.contains("style=")) attrs += " style=\"max-width:100%;height:auto\"";
-        return "<svg" + attrs + (selfClosed ? "/>" : ">") + s.substring(root.end());
-    }
-
-    /**
-     * Rewrites relative hyperlinks that point to Markdown files ({@code .md} or
-     * {@code .markdown}, optionally followed by a {@code #fragment} or {@code ?query})
-     * so they point to {@code .html} instead. Links with a URL scheme (http:, mailto:, ...)
-     * and same-page anchors are left unchanged.
-     */
-    private static String convertMdLinksToHtml(String html) {
-        java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("(<a\\b[^>]*?\\bhref=\")([^\"]*)(\")", java.util.regex.Pattern.CASE_INSENSITIVE)
-                .matcher(html);
-        StringBuilder sb = new StringBuilder();
-        while (m.find()) {
-            String href = m.group(2);
-            String converted = href;
-            if (!href.matches("(?i)^[a-z][a-z0-9+.-]*:.*") && !href.startsWith("//") && !href.startsWith("#")) {
-                converted = href.replaceFirst("(?i)\\.(md|markdown)(?=([#?].*)?$)", ".html");
-            }
-            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(m.group(1) + converted + m.group(3)));
-        }
-        m.appendTail(sb);
-        return sb.toString();
-    }
-
-    private static String imageMimeType(String fileName) {
-        String n = fileName.toLowerCase();
-        if (n.endsWith(".png")) return "image/png";
-        if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
-        if (n.endsWith(".gif")) return "image/gif";
-        if (n.endsWith(".svg")) return "image/svg+xml";
-        if (n.endsWith(".webp")) return "image/webp";
-        if (n.endsWith(".bmp")) return "image/bmp";
-        return null;
+        }.execute();
     }
 
     private void exportPdf() {
@@ -3311,67 +3373,7 @@ public class EditorWindow {
                 bundleDir = new File(bundleDir.getAbsolutePath() + ".textbundle");
             }
             try {
-                // Create bundle directory
-                Files.createDirectories(bundleDir.toPath());
-
-                // Write info.json
-                String info = "{\n  \"version\": 2,\n  \"type\": \"net.daringfireball.markdown\",\n"
-                        + "  \"transient\": false,\n  \"creatorIdentifier\": \"com.glowingcat.purpleplatypus\"\n}";
-                Files.writeString(bundleDir.toPath().resolve("info.json"), info, StandardCharsets.UTF_8);
-
-                // Process markdown: copy images into assets/ and rewrite URLs
-                String markdown = editorPane.getText();
-                java.util.regex.Pattern imgPattern = java.util.regex.Pattern.compile(
-                        "(!\\[[^\\]]*\\]\\()([^)]+)(\\))");
-                java.util.regex.Matcher matcher = imgPattern.matcher(markdown);
-                StringBuilder mdSb = new StringBuilder();
-                java.nio.file.Path assetsDir = bundleDir.toPath().resolve("assets");
-                boolean assetsCreated = false;
-
-                while (matcher.find()) {
-                    String imgPath = matcher.group(2).replace("%20", " ");
-                    if (imgPath.startsWith("http://") || imgPath.startsWith("https://")) {
-                        matcher.appendReplacement(mdSb, java.util.regex.Matcher.quoteReplacement(matcher.group(0)));
-                        continue;
-                    }
-                    // Resolve source file
-                    File srcFile = null;
-                    if (currentFile != null && currentFile.getParentFile() != null) {
-                        srcFile = new File(currentFile.getParentFile(), imgPath);
-                        // Also check assets/ subfolder if we're in a TextBundle
-                        if (!srcFile.exists() && currentFile.getParentFile().getName().toLowerCase().endsWith(".textbundle")) {
-                            File inAssets = new File(currentFile.getParentFile(), "assets/" + imgPath);
-                            if (inAssets.exists()) srcFile = inAssets;
-                        }
-                    }
-                    if (srcFile != null && srcFile.exists()) {
-                        if (!assetsCreated) {
-                            Files.createDirectories(assetsDir);
-                            assetsCreated = true;
-                        }
-                        // Strip leading "assets/" if present to avoid assets/assets/ nesting
-                        String relPath = imgPath;
-                        if (relPath.startsWith("assets/")) {
-                            relPath = relPath.substring("assets/".length());
-                        }
-                        java.nio.file.Path relativePath = java.nio.file.Path.of(relPath);
-                        java.nio.file.Path destPath = assetsDir.resolve(relativePath);
-                        Files.createDirectories(destPath.getParent());
-                        Files.copy(srcFile.toPath(), destPath,
-                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                        // Rewrite URL to assets/relative/path
-                        String newUrl = "assets/" + relativePath.toString().replace(" ", "%20");
-                        matcher.appendReplacement(mdSb,
-                                java.util.regex.Matcher.quoteReplacement(matcher.group(1) + newUrl + matcher.group(3)));
-                    } else {
-                        matcher.appendReplacement(mdSb, java.util.regex.Matcher.quoteReplacement(matcher.group(0)));
-                    }
-                }
-                matcher.appendTail(mdSb);
-
-                // Write text.md with updated image URLs
-                Files.writeString(bundleDir.toPath().resolve("text.md"), mdSb.toString(), StandardCharsets.UTF_8);
-
+                DocumentExporter.exportTextBundle(editorPane.getText(), currentFile, bundleDir.toPath());
             } catch (IOException ex) {
                 JOptionPane.showMessageDialog(frame, Messages.get("msg.error", ex.getMessage()),
                         Messages.get("msg.error"), JOptionPane.ERROR_MESSAGE);
@@ -3401,70 +3403,7 @@ public class EditorWindow {
                 packFile = new File(packFile.getAbsolutePath() + ".textpack");
             }
             try {
-                // Create a temporary TextBundle directory, then zip it
-                java.nio.file.Path tempDir = Files.createTempDirectory("textpack_export_");
-                java.nio.file.Path bundleDir = tempDir;
-
-                // Write info.json
-                String info = "{\n  \"version\": 2,\n  \"type\": \"net.daringfireball.markdown\",\n"
-                        + "  \"transient\": false,\n  \"creatorIdentifier\": \"com.glowingcat.purpleplatypus\"\n}";
-                Files.writeString(bundleDir.resolve("info.json"), info, StandardCharsets.UTF_8);
-
-                // Process markdown: copy images into assets/ and rewrite URLs
-                String markdown = editorPane.getText();
-                java.util.regex.Pattern imgPattern = java.util.regex.Pattern.compile(
-                        "(!\\[[^\\]]*\\]\\()([^)]+)(\\))");
-                java.util.regex.Matcher matcher = imgPattern.matcher(markdown);
-                StringBuilder mdSb = new StringBuilder();
-                java.nio.file.Path assetsDir = bundleDir.resolve("assets");
-                boolean assetsCreated = false;
-
-                while (matcher.find()) {
-                    String imgPath = matcher.group(2).replace("%20", " ");
-                    if (imgPath.startsWith("http://") || imgPath.startsWith("https://")) {
-                        matcher.appendReplacement(mdSb, java.util.regex.Matcher.quoteReplacement(matcher.group(0)));
-                        continue;
-                    }
-                    File srcFile = null;
-                    if (currentFile != null && currentFile.getParentFile() != null) {
-                        srcFile = new File(currentFile.getParentFile(), imgPath);
-                        if (!srcFile.exists() && currentFile.getParentFile().getName().toLowerCase().endsWith(".textbundle")) {
-                            File inAssets = new File(currentFile.getParentFile(), "assets/" + imgPath);
-                            if (inAssets.exists()) srcFile = inAssets;
-                        }
-                    }
-                    if (srcFile != null && srcFile.exists()) {
-                        if (!assetsCreated) {
-                            Files.createDirectories(assetsDir);
-                            assetsCreated = true;
-                        }
-                        String relPath = imgPath;
-                        if (relPath.startsWith("assets/")) {
-                            relPath = relPath.substring("assets/".length());
-                        }
-                        java.nio.file.Path relativePath = java.nio.file.Path.of(relPath);
-                        java.nio.file.Path destPath = assetsDir.resolve(relativePath);
-                        Files.createDirectories(destPath.getParent());
-                        Files.copy(srcFile.toPath(), destPath,
-                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                        String newUrl = "assets/" + relativePath.toString().replace(" ", "%20");
-                        matcher.appendReplacement(mdSb,
-                                java.util.regex.Matcher.quoteReplacement(matcher.group(1) + newUrl + matcher.group(3)));
-                    } else {
-                        matcher.appendReplacement(mdSb, java.util.regex.Matcher.quoteReplacement(matcher.group(0)));
-                    }
-                }
-                matcher.appendTail(mdSb);
-
-                // Write text.md
-                Files.writeString(bundleDir.resolve("text.md"), mdSb.toString(), StandardCharsets.UTF_8);
-
-                // Zip everything into the .textpack file
-                zipDirectory(bundleDir, packFile.toPath());
-
-                // Clean up temp directory
-                deleteRecursive(tempDir);
-
+                DocumentExporter.exportTextPack(editorPane.getText(), currentFile, packFile.toPath());
             } catch (IOException ex) {
                 JOptionPane.showMessageDialog(frame, Messages.get("msg.error", ex.getMessage()),
                         Messages.get("msg.error"), JOptionPane.ERROR_MESSAGE);
@@ -3500,56 +3439,6 @@ public class EditorWindow {
         }
     }
 
-    /**
-     * Zips a directory's contents into a ZIP file (for TextPack export).
-     *
-     * @param sourceDir the directory to zip
-     * @param zipFile   the output ZIP file path
-     * @throws IOException if an I/O error occurs
-     */
-    private void zipDirectory(java.nio.file.Path sourceDir, java.nio.file.Path zipFile) throws IOException {
-        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(
-                Files.newOutputStream(zipFile))) {
-            Files.walk(sourceDir)
-                    .filter(path -> !path.equals(sourceDir))
-                    .forEach(path -> {
-                        try {
-                            String entryName = sourceDir.relativize(path).toString();
-                            if (Files.isDirectory(path)) {
-                                zos.putNextEntry(new java.util.zip.ZipEntry(entryName + "/"));
-                                zos.closeEntry();
-                            } else {
-                                zos.putNextEntry(new java.util.zip.ZipEntry(entryName));
-                                Files.copy(path, zos);
-                                zos.closeEntry();
-                            }
-                        } catch (IOException e) {
-                            throw new java.io.UncheckedIOException(e);
-                        }
-                    });
-        } catch (java.io.UncheckedIOException e) {
-            throw e.getCause();
-        }
-    }
-
-    /**
-     * Recursively deletes a directory and all its contents.
-     *
-     * @param dir the directory to delete
-     * @throws IOException if an I/O error occurs
-     */
-    private void deleteRecursive(java.nio.file.Path dir) throws IOException {
-        Files.walk(dir)
-                .sorted(java.util.Comparator.reverseOrder())
-                .forEach(path -> {
-                    try {
-                        Files.deleteIfExists(path);
-                    } catch (IOException e) {
-                        // Best effort cleanup
-                    }
-                });
-    }
-
     private void exportRtf() {
         FileDialog dialog = new FileDialog(frame, Messages.get("menu.file.export") + " RTF", FileDialog.SAVE);
         if (currentFile != null) {
@@ -3568,7 +3457,7 @@ public class EditorWindow {
                 outFile = new File(outFile.getAbsolutePath() + ".rtf");
             }
             try {
-                String rtf = markdownToRtf(editorPane.getText());
+                String rtf = DocumentExporter.toRtf(editorPane.getText());
                 Files.writeString(outFile.toPath(), rtf, StandardCharsets.UTF_8);
             } catch (IOException ex) {
                 JOptionPane.showMessageDialog(frame, Messages.get("msg.error", ex.getMessage()),
@@ -3603,27 +3492,7 @@ public class EditorWindow {
             new SwingWorker<Void, Void>() {
                 @Override
                 protected Void doInBackground() throws Exception {
-                    // Parse markdown using the same extensions as preview
-                    org.commonmark.Extension tablesExt = org.commonmark.ext.gfm.tables.TablesExtension.create();
-                    org.commonmark.Extension strikethroughExt = org.commonmark.ext.gfm.strikethrough.StrikethroughExtension.create();
-                    org.commonmark.Extension taskListExt = org.commonmark.ext.task.list.items.TaskListItemsExtension.create();
-                    org.commonmark.Extension autolinkExt = org.commonmark.ext.autolink.AutolinkExtension.create();
-                    org.commonmark.Extension footnotesExt = org.commonmark.ext.footnotes.FootnotesExtension.create();
-                    org.commonmark.Extension headingAnchorExt = org.commonmark.ext.heading.anchor.HeadingAnchorExtension.create();
-                    org.commonmark.Extension imageAttrExt = org.commonmark.ext.image.attributes.ImageAttributesExtension.create();
-                    org.commonmark.Extension insExt = org.commonmark.ext.ins.InsExtension.create();
-                    org.commonmark.Extension yamlExt = org.commonmark.ext.front.matter.YamlFrontMatterExtension.create();
-                    java.util.List<org.commonmark.Extension> extensions = java.util.Arrays.asList(
-                            tablesExt, strikethroughExt, taskListExt, autolinkExt, footnotesExt,
-                            headingAnchorExt, imageAttrExt, insExt, yamlExt);
-                    org.commonmark.parser.Parser parser = org.commonmark.parser.Parser.builder().extensions(extensions).build();
-                    DocxExporter exporter = new DocxExporter(source);
-                    // Protect $$...$$ blocks (including multi-line ones) from the Markdown parser,
-                    // then apply the same GFM extras as the preview (emoji shortcodes, ~sub~, ^sup^).
-                    String prepared = com.glowingcat.aichat.MarkdownExtras.preprocessMarkdown(
-                            exporter.protectDisplayMath(markdown));
-                    org.commonmark.node.Node document = parser.parse(prepared);
-                    exporter.export(document, target);
+                    DocumentExporter.exportDocx(markdown, source, target);
                     return null;
                 }
 
@@ -3662,7 +3531,7 @@ public class EditorWindow {
             }
             try {
                 // Strip markdown formatting to produce plain text
-                String plainText = markdownToPlainText(editorPane.getText());
+                String plainText = DocumentExporter.toPlainText(editorPane.getText());
                 Files.writeString(outFile.toPath(), plainText, StandardCharsets.UTF_8);
             } catch (IOException ex) {
                 JOptionPane.showMessageDialog(frame, Messages.get("msg.error", ex.getMessage()),
@@ -4021,243 +3890,12 @@ public class EditorWindow {
     }
 
     /**
-     * Converts markdown text to plain text by stripping formatting markers.
-     */
-    private String markdownToPlainText(String markdown) {
-        String text = markdown;
-        // Remove heading markers
-        text = text.replaceAll("(?m)^#{1,6}\\s+", "");
-        // Remove bold/italic markers
-        text = text.replaceAll("\\*\\*\\*(.+?)\\*\\*\\*", "$1");
-        text = text.replaceAll("\\*\\*(.+?)\\*\\*", "$1");
-        text = text.replaceAll("\\*(.+?)\\*", "$1");
-        text = text.replaceAll("__(.+?)__", "$1");
-        text = text.replaceAll("_(.+?)_", "$1");
-        // Remove strikethrough
-        text = text.replaceAll("~~(.+?)~~", "$1");
-        // Remove inline code backticks
-        text = text.replaceAll("`([^`]+)`", "$1");
-        // Remove links: [text](url) -> text
-        text = text.replaceAll("\\[([^\\]]+)\\]\\([^)]+\\)", "$1");
-        // Remove images: ![alt](url) -> alt
-        text = text.replaceAll("!\\[([^\\]]*?)\\]\\([^)]+\\)", "$1");
-        // Remove fenced code block markers
-        text = text.replaceAll("(?m)^```.*$", "");
-        // Remove horizontal rules
-        text = text.replaceAll("(?m)^(---+|\\*\\*\\*+|___+)\\s*$", "");
-        // Remove HTML tags
-        text = text.replaceAll("<[^>]+>", "");
-        // Remove task list markers
-        text = text.replaceAll("(?m)^(\\s*)- \\[[xX ]\\] ", "$1");
-        // Remove unordered list markers
-        text = text.replaceAll("(?m)^(\\s*)[-*+] ", "$1");
-        // Remove blockquote markers
-        text = text.replaceAll("(?m)^>\\s?", "");
-        return text;
-    }
-
-    /**
-     * Converts markdown text to RTF format with basic formatting support.
-     */
-    private String markdownToRtf(String markdown) {
-        StringBuilder rtf = new StringBuilder();
-        rtf.append("{\\rtf1\\ansi\\deff0\n");
-        rtf.append("{\\fonttbl{\\f0\\fswiss Arial;}{\\f1\\fmodern Courier New;}}\n");
-        rtf.append("{\\colortbl;\\red0\\green0\\blue0;\\red100\\green100\\blue100;}\n");
-        rtf.append("\\f0\\fs28\n");
-
-        String[] lines = markdown.split("\n");
-        boolean inCodeBlock = false;
-
-        for (String line : lines) {
-            if (line.startsWith("```")) {
-                inCodeBlock = !inCodeBlock;
-                continue;
-            }
-            if (inCodeBlock) {
-                rtf.append("{\\f1\\fs22 ").append(escapeRtf(line)).append("}\\par\n");
-                continue;
-            }
-            if (line.startsWith("# ")) {
-                rtf.append("{\\b\\fs48 ").append(escapeRtf(line.substring(2))).append("}\\par\\par\n");
-            } else if (line.startsWith("## ")) {
-                rtf.append("{\\b\\fs40 ").append(escapeRtf(line.substring(3))).append("}\\par\\par\n");
-            } else if (line.startsWith("### ")) {
-                rtf.append("{\\b\\fs32 ").append(escapeRtf(line.substring(4))).append("}\\par\\par\n");
-            } else if (line.startsWith("#### ")) {
-                rtf.append("{\\b\\fs28 ").append(escapeRtf(line.substring(5))).append("}\\par\\par\n");
-            } else if (line.startsWith("##### ")) {
-                rtf.append("{\\b\\fs24 ").append(escapeRtf(line.substring(6))).append("}\\par\\par\n");
-            } else if (line.startsWith("###### ")) {
-                rtf.append("{\\b\\fs22 ").append(escapeRtf(line.substring(7))).append("}\\par\\par\n");
-            } else if (line.startsWith("---") && line.trim().matches("-{3,}")) {
-                rtf.append("\\pard\\brdrb\\brdrs\\brdrw10\\brsp20\\par\\pard\n");
-            } else if (line.startsWith("> ")) {
-                rtf.append("{\\li720\\cf2 ").append(formatInlineRtf(line.substring(2))).append("}\\par\n");
-            } else if (line.matches("^\\s*[-*+]\\s+.*")) {
-                String content = line.replaceFirst("^\\s*[-*+]\\s+", "");
-                rtf.append("{\\li360\\fi-360\\bullet\\tab ").append(formatInlineRtf(content)).append("}\\par\n");
-            } else if (line.matches("^\\s*\\d+\\.\\s+.*")) {
-                String content = line.replaceFirst("^\\s*\\d+\\.\\s+", "");
-                String num = line.trim().substring(0, line.trim().indexOf('.'));
-                rtf.append("{\\li360\\fi-360 ").append(num).append(".\\tab ").append(formatInlineRtf(content)).append("}\\par\n");
-            } else if (line.trim().isEmpty()) {
-                rtf.append("\\par\n");
-            } else {
-                rtf.append(formatInlineRtf(line)).append("\\par\n");
-            }
-        }
-        rtf.append("}");
-        return rtf.toString();
-    }
-
-    private String formatInlineRtf(String text) {
-        StringBuilder sb = new StringBuilder();
-        int i = 0;
-        while (i < text.length()) {
-            // Bold: **...**
-            if (i + 1 < text.length() && text.charAt(i) == '*' && text.charAt(i + 1) == '*') {
-                int end = text.indexOf("**", i + 2);
-                if (end > i) {
-                    sb.append("{\\b ").append(escapeRtf(text.substring(i + 2, end))).append("}");
-                    i = end + 2;
-                    continue;
-                }
-            }
-            // Italic: *...*
-            if (text.charAt(i) == '*') {
-                int end = text.indexOf('*', i + 1);
-                if (end > i && !(i + 1 < text.length() && text.charAt(i + 1) == '*')) {
-                    sb.append("{\\i ").append(escapeRtf(text.substring(i + 1, end))).append("}");
-                    i = end + 1;
-                    continue;
-                }
-            }
-            // Inline code: `...`
-            if (text.charAt(i) == '`') {
-                int end = text.indexOf('`', i + 1);
-                if (end > i) {
-                    sb.append("{\\f1 ").append(escapeRtf(text.substring(i + 1, end))).append("}");
-                    i = end + 1;
-                    continue;
-                }
-            }
-            // Strikethrough: ~~...~~
-            if (i + 1 < text.length() && text.charAt(i) == '~' && text.charAt(i + 1) == '~') {
-                int end = text.indexOf("~~", i + 2);
-                if (end > i) {
-                    sb.append("{\\strike ").append(escapeRtf(text.substring(i + 2, end))).append("}");
-                    i = end + 2;
-                    continue;
-                }
-            }
-            // Link: [text](url) - just output the text
-            if (text.charAt(i) == '[') {
-                int bc = text.indexOf(']', i + 1);
-                if (bc > i && bc + 1 < text.length() && text.charAt(bc + 1) == '(') {
-                    int pc = text.indexOf(')', bc + 2);
-                    if (pc > bc) {
-                        sb.append("{\\ul ").append(escapeRtf(text.substring(i + 1, bc))).append("}");
-                        i = pc + 1;
-                        continue;
-                    }
-                }
-            }
-            sb.append(escapeRtf(String.valueOf(text.charAt(i))));
-            i++;
-        }
-        return sb.toString();
-    }
-
-    private static String escapeRtf(String s) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '\\') sb.append("\\\\");
-            else if (c == '{') sb.append("\\{");
-            else if (c == '}') sb.append("\\}");
-            else if (c > 127) sb.append("\\u").append((int) c).append("?");
-            else sb.append(c);
-        }
-        return sb.toString();
-    }
-
-    /**
      * Renders the current editor content to HTML body (without styling wrapper).
      * Pre-processes markdown to encode spaces in URLs, then resolves relative
      * image paths to absolute file paths for export.
      */
     private String getRenderedHtml() {
-        String markdown = editorPane.getText();
-        return markdownToHtml(markdown);
-    }
-
-    /**
-     * Converts an arbitrary markdown string to an HTML fragment using the same
-     * CommonMark extension pipeline and post-processing as the preview/export.
-     * Returns the HTML body only (no styling wrapper).
-     */
-    private String markdownToHtml(String markdown) {
-        // Encode spaces in image/link URLs (same as PreviewPanel)
-        java.util.regex.Pattern mdLinkPattern = java.util.regex.Pattern.compile(
-                "(!?\\[[^\\]]*\\]\\()([^)]+)(\\))");
-        java.util.regex.Matcher mdMatcher = mdLinkPattern.matcher(markdown);
-        StringBuilder mdSb = new StringBuilder();
-        while (mdMatcher.find()) {
-            String url = mdMatcher.group(2);
-            if (!url.startsWith("http://") && !url.startsWith("https://") && url.contains(" ")) {
-                url = url.replace(" ", "%20");
-            }
-            mdMatcher.appendReplacement(mdSb,
-                    java.util.regex.Matcher.quoteReplacement(mdMatcher.group(1) + url + mdMatcher.group(3)));
-        }
-        mdMatcher.appendTail(mdSb);
-        markdown = mdSb.toString();
-
-        org.commonmark.Extension tablesExt = org.commonmark.ext.gfm.tables.TablesExtension.create();
-        org.commonmark.Extension strikethroughExt = org.commonmark.ext.gfm.strikethrough.StrikethroughExtension.create();
-        org.commonmark.Extension taskListExt = org.commonmark.ext.task.list.items.TaskListItemsExtension.create();
-        org.commonmark.Extension autolinkExt = org.commonmark.ext.autolink.AutolinkExtension.create();
-        org.commonmark.Extension footnotesExt = org.commonmark.ext.footnotes.FootnotesExtension.create();
-        org.commonmark.Extension headingAnchorExt = org.commonmark.ext.heading.anchor.HeadingAnchorExtension.create();
-        org.commonmark.Extension imageAttrExt = org.commonmark.ext.image.attributes.ImageAttributesExtension.create();
-        org.commonmark.Extension insExt = org.commonmark.ext.ins.InsExtension.create();
-        org.commonmark.Extension yamlExt = org.commonmark.ext.front.matter.YamlFrontMatterExtension.create();
-        java.util.List<org.commonmark.Extension> extensions = java.util.Arrays.asList(
-                tablesExt, strikethroughExt, taskListExt, autolinkExt, footnotesExt,
-                headingAnchorExt, imageAttrExt, insExt, yamlExt);
-        org.commonmark.parser.Parser parser = org.commonmark.parser.Parser.builder().extensions(extensions).build();
-        org.commonmark.renderer.html.HtmlRenderer renderer = org.commonmark.renderer.html.HtmlRenderer.builder()
-                .extensions(extensions)
-                .nodeRendererFactory(new FigureNodeRenderer.Factory(
-                        () -> currentFile != null ? currentFile.getParentFile() : null))
-                .attributeProviderFactory(FigureNodeRenderer.AltAttributeProvider.FACTORY)
-                .build();
-        // Apply GFM extras (emoji shortcodes, ~sub~ / ^sup^) before parsing.
-        markdown = com.glowingcat.aichat.MarkdownExtras.preprocessMarkdown(markdown);
-        markdown = com.glowingcat.aichat.MarkdownExtras.protectEscapedDollars(markdown);
-
-        org.commonmark.node.Node document = parser.parse(markdown);
-        String html = renderer.render(document);
-
-        // Convert GitHub-style alert blockquotes (> [!NOTE] etc.) into styled callout divs.
-        html = com.glowingcat.aichat.MarkdownExtras.postProcessHtml(html);
-
-        // $...$ pairs that follow the Pandoc rule become \(...\) for MathJax; other $ stay text
-        html = com.glowingcat.aichat.MarkdownExtras.markInlineMath(html);
-
-        // Mark links where the display text matches the href URL
-        html = PreviewPanel.markUrlLinks(html);
-
-        // Replace non-BMP characters (emoji) with Twemoji SVG images
-        html = com.glowingcat.aichat.EmojiReplacer.replaceEmoji(html);
-
-        // Resolve relative image paths - keep them relative since the exported
-        // HTML will be placed alongside the markdown file. Just decode %20 back
-        // to spaces for readable paths, but leave them relative.
-        // No resolution needed - paths are already correct relative to the file.
-
-        return html;
+        return DocumentExporter.renderHtmlBody(editorPane.getText(), DocumentExporter.baseDir(currentFile));
     }
 
     /**
@@ -4269,7 +3907,7 @@ public class EditorWindow {
         if (selected == null || selected.isEmpty()) {
             return;
         }
-        String html = markdownToHtml(selected);
+        String html = DocumentExporter.renderHtmlBody(selected, DocumentExporter.baseDir(currentFile));
         java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(html);
         java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, null);
     }
@@ -4284,7 +3922,7 @@ public class EditorWindow {
         if (selected == null || selected.isEmpty()) {
             return;
         }
-        String plain = markdownToPlainText(selected);
+        String plain = DocumentExporter.toPlainText(selected);
         java.awt.datatransfer.StringSelection sel = new java.awt.datatransfer.StringSelection(plain);
         java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, null);
     }
@@ -4387,11 +4025,24 @@ public class EditorWindow {
     private void wrapSelection(String prefix, String suffix) {
         int start = editorPane.getSelectionStart();
         int end = editorPane.getSelectionEnd();
-        if (start == end) return;
-        String selected = editorPane.getSelectedText();
-        editorPane.replaceSelection(prefix + selected + suffix);
-        editorPane.setSelectionStart(start);
-        editorPane.setSelectionEnd(start + prefix.length() + selected.length() + suffix.length());
+        String text = editorPane.getText();
+        if ("*".equals(prefix) && "*".equals(suffix)) {
+            applyEdit(MarkdownToggle.toggleEmphasis(text, start, end, MarkdownToggle.ITALIC));
+        } else if ("**".equals(prefix) && "**".equals(suffix)) {
+            applyEdit(MarkdownToggle.toggleEmphasis(text, start, end, MarkdownToggle.BOLD));
+        } else {
+            applyEdit(MarkdownToggle.toggleWrap(text, start, end, prefix, suffix));
+        }
+    }
+
+    /** Applies a toggle edit as a single replacement and selects the result. */
+    private void applyEdit(MarkdownToggle.Edit edit) {
+        if (edit == null) return;
+        editorPane.setSelectionStart(edit.start());
+        editorPane.setSelectionEnd(edit.end());
+        editorPane.replaceSelection(edit.replacement());
+        editorPane.setSelectionStart(edit.selStart());
+        editorPane.setSelectionEnd(edit.selEnd());
     }
 
     /**
@@ -4447,34 +4098,6 @@ public class EditorWindow {
         String def = "\n\n" + ref + ": ";
         editorPane.append(def);
         editorPane.setCaretPosition(editorPane.getText().length());
-    }
-
-    /**
-     * Prefixes each selected line with the given string (e.g., "> " for block quotes).
-     */
-    private void prefixLines(String prefix) {
-        int selStart = editorPane.getSelectionStart();
-        int selEnd = editorPane.getSelectionEnd();
-        String fullText = editorPane.getText();
-
-        int lineStart = fullText.lastIndexOf('\n', selStart - 1) + 1;
-        int lineEnd = fullText.indexOf('\n', selEnd);
-        if (lineEnd < 0) lineEnd = fullText.length();
-
-        String selectedBlock = fullText.substring(lineStart, lineEnd);
-        String[] lines = selectedBlock.split("\n", -1);
-        StringBuilder sb = new StringBuilder();
-        for (String line : lines) {
-            sb.append(prefix).append(line).append("\n");
-        }
-        String result = sb.toString();
-        if (!selectedBlock.endsWith("\n") && result.endsWith("\n")) {
-            result = result.substring(0, result.length() - 1);
-        }
-
-        editorPane.setSelectionStart(lineStart);
-        editorPane.setSelectionEnd(lineEnd);
-        editorPane.replaceSelection(result);
     }
 
     /**
@@ -4595,6 +4218,25 @@ public class EditorWindow {
         editorPane.replaceSelection(result);
     }
 
+    private static final java.util.regex.Pattern URL_LIKE = java.util.regex.Pattern.compile(
+            "(?i)(?:[a-z][a-z0-9+.-]*://|mailto:|www\\.)\\S+");
+
+    /**
+     * Returns the selection as a URL if it looks like one (a scheme such as
+     * {@code https://}, {@code mailto:}, or a {@code www.} host), otherwise null.
+     * Surrounding whitespace and autolink angle brackets are removed, and
+     * {@code www.} addresses get an {@code https://} prefix.
+     */
+    static String asUrl(String selection) {
+        String s = selection.trim();
+        if (s.length() > 2 && s.startsWith("<") && s.endsWith(">")) {
+            s = s.substring(1, s.length() - 1).trim();
+        }
+        if (!URL_LIKE.matcher(s).matches()) return null;
+        if (s.regionMatches(true, 0, "www.", 0, 4)) s = "https://" + s;
+        return s;
+    }
+
     private void showLinkDialog() {
         String selectedText = editorPane.getSelectedText();
         int selStart = editorPane.getSelectionStart();
@@ -4603,6 +4245,11 @@ public class EditorWindow {
 
         String linkText = selectedText != null ? selectedText : "";
         String linkUri = "";
+        String selectedUrl = selectedText != null ? asUrl(selectedText) : null;
+        if (selectedUrl != null) {
+            linkUri = selectedUrl;
+            linkText = "";
+        }
         int replaceStart = selStart, replaceEnd = selEnd;
 
         int searchFrom = Math.max(0, selStart - 200);
@@ -4635,7 +4282,11 @@ public class EditorWindow {
         if (dialog.isConfirmed()) {
             editorPane.setSelectionStart(replaceStart);
             editorPane.setSelectionEnd(replaceEnd);
-            editorPane.replaceSelection("[" + dialog.getLinkText() + "](" + dialog.getLinkUri() + ")");
+            String text = dialog.getLinkText();
+            String uri = dialog.getLinkUri().trim();
+            editorPane.replaceSelection(text.isBlank()
+                    ? "<" + uri + ">"
+                    : "[" + text + "](" + uri + ")");
         }
     }
 

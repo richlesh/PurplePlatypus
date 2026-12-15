@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version tag (e.g. 1.19.1)'
+        description: 'Release version tag (e.g. 1.20.0)'
         required: true
 
 permissions:
@@ -218,6 +218,7 @@ jobs:
               --input lib \
               --main-jar ${{ env.JARFILE }} \
               --main-class com.glowingcat.Main \
+              --add-launcher purpleplatypus-export=packaging/purpleplatypus-export.properties \
               --name PurplePlatypus \
               --app-version "${{ env.APP_VERSION }}" \
               --vendor "Glowing Cat" \
@@ -238,6 +239,7 @@ jobs:
               --input lib \
               --main-jar ${{ env.JARFILE }} \
               --main-class com.glowingcat.Main \
+              --add-launcher purpleplatypus-export=packaging/purpleplatypus-export.properties \
               --name PurplePlatypus \
               --app-version "${{ env.APP_VERSION }}" \
               --vendor "Glowing Cat" \
@@ -475,6 +477,7 @@ jobs:
               --input lib \
               --main-jar ${{ env.JARFILE }} \
               --main-class com.glowingcat.Main \
+              --add-launcher purpleplatypus-export=packaging/purpleplatypus-export.properties \
               --name PurplePlatypus \
               --app-version "${{ env.APP_VERSION }}" \
               --vendor "Glowing Cat" \

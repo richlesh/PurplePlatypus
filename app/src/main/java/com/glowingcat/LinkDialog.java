@@ -61,8 +61,16 @@ public class LinkDialog extends JDialog {
         }
         contentPanel.add(textField, gbc);
 
-        gbc.gridx = 0;
         gbc.gridy = 1;
+        gbc.insets = new Insets(0, 6, 4, 6);
+        JLabel autolinkNote = new JLabel(Messages.get("dialog.link.autolinkNote"));
+        Font noteFont = autolinkNote.getFont();
+        autolinkNote.setFont(noteFont.deriveFont(Font.ITALIC, noteFont.getSize2D() - 1f));
+        contentPanel.add(autolinkNote, gbc);
+        gbc.insets = new Insets(4, 6, 4, 6);
+
+        gbc.gridx = 0;
+        gbc.gridy = 2;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
         contentPanel.add(new JLabel(Messages.get("dialog.link.url")), gbc);

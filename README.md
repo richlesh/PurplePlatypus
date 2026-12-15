@@ -31,17 +31,17 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Dirty checking** — Prompts to save unsaved changes when closing a window or quitting the application
 - **Undo/Redo** — Full multi-level undo and redo support
 - **Clipboard** — Cut, Copy, and Paste via the Edit menu; they follow keyboard focus, so ⌘/Ctrl+C copies from the preview, the AI chat conversation, or the AI chat input box when that pane is focused. Copying from the preview or AI chat conversation puts rich text (HTML plus plain text) on the clipboard so formatting survives pasting into Word, Mail, and similar apps
-- **Markdown formatting** — Bold, Italic, Underline, Strikethrough, Superscript, Subscript, Center, and Insert (++underline++) via the Markdown menu (enabled when text is selected)
+- **Markdown formatting** — Bold, Italic, Underline, Strikethrough, Superscript, Subscript, Center, and Insert (++underline++) via the Markdown menu (enabled when text is selected). Except for Center, these commands toggle: running one on text that already has that formatting removes it. Bold and Italic combine, so Bold on `*text*` gives `***text***`
 - **Headings** — Insert Heading 1 through Heading 6 via the Markdown menu (replaces any existing heading prefix)
 - **Horizontal Rule** — Insert a `---` separator via the Markdown menu
 - **Footnotes** — Insert footnote references and definitions via the Markdown menu
 - **Image drag-and-drop** — Drag GIF, JPEG, PNG, SVG, BMP, or WebP files onto the editor to insert markdown image links with relative paths; the caret tracks the pointer for precise placement
-- **Lightbox viewer** - View images in a lightbox with zoom and pan features via right-click on image
-- **Links and Images** — Insert or edit markdown links and images via dialogs; the image Browse button accepts GIF, JPEG, PNG, SVG, BMP, and WebP files
+- **Lightbox viewer** — Right-click an image, an SVG image embedded in an HTML export, or a Mermaid diagram to view it in a lightbox with zoom, pan, and download. Every image opens scaled to fill the window, small ones included, and zoom steps are relative to that fitted size
+- **Links and Images** — Insert or edit markdown links and images via dialogs; the image Browse button accepts GIF, JPEG, PNG, SVG, BMP, and WebP files. In the Link dialog, leaving the display text blank inserts an autolink (`<https://example.com/>`). If the selected text looks like a URL (it starts with a scheme such as `https://`, with `mailto:`, or with `www.`), it fills the URL field and the Text field is left blank; any other selection fills the Text field
 - **Links to other documents** — GitHub-style relative Markdown links such as `[text](other.md)` or `[text](docs/other.md#section)` open the target file in the preview and jump to the referenced heading
 - **Tables** — Insert or edit GFM pipe-style markdown tables via a visual dialog with dynamic row/column add/remove, clipboard operations, per-column alignment, and an editable row-header column (top-left corner cell).  Pandoc grid tables also supported.  Table cells word-wrap in the preview and exports.
 - **Lists** — Convert lines to ordered, unordered, or task lists
-- **Block formatting** — Block Quote, Inline Code, Block Code, Inline Math, Block Math, and Mermaid Graph
+- **Block formatting** — Block Quote, Inline Code, Block Code, Inline Math, Block Math, and Mermaid Graph. Block Quote, Inline Code, and Inline Math toggle; Block Quote on already quoted lines removes one level of `>`
 - **Print** — Page Setup and Print (⌘/Ctrl+P) using the native system print dialog
 - **Export** — Export to HTML, PDF, Word Document (DOCX), TextBundle, TextPack, RTF, or Plain Text formats
 - **Import** — Import from HTML, Plain Text, RTF, or Word Document files, converting content to Markdown
@@ -59,6 +59,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Cleanup Pandoc Tables** — Convert Pandoc grid-style tables to standard GFM pipe-style tables, joining cell text that wraps across lines so each row becomes one line and keeping `:` column alignment; when the selection or document contains a table drawn with Unicode box-drawing characters (┌─┬─┐ │ ├─┼─┤), the command becomes **Convert Box Drawing Table** and converts it the same way
 - **Format Table** — Auto-format the GFM table at the cursor, padding columns to uniform width respecting header alignment (left, center, right)
 - **Validate Links** — Check every link in the document and list the ones that don't resolve: missing heading anchors, missing local/relative files (including cross-file `#reference` anchors and file names whose case doesn't match), and unreachable web URLs; results appear in a non-modal dialog where you can click to jump to each problem link. Web checks send browser-like headers; 401 and 429 responses count as reachable. Other errors, including every 403 Forbidden, are reported as unreachable, though a 403 may be a false positive on sites behind bot-blocking CDNs such as Cloudflare or Akamai
+- **Check Strict** — Markdown > Check Strict > GitHub or Markdown lists the parts of the selection, or the whole document, that github.com or the plain CommonMark spec won't render the way PurplePlatypus does: `~sub~`, `^sup^`, `++insert++`, `{width=…}` attributes, Pandoc grid tables, and `\(…\)` math for both; HTML that GitHub removes (`style` attributes, `<script>`, event handlers) and unknown emoji shortcodes for GitHub; and pipe tables, strikethrough, task lists, footnotes, bare URLs, math, Mermaid, alerts, emoji shortcodes, and front matter for Markdown. Click a problem to select it in the editor
 - **Wrap Lines / Unwrap Lines** — Reflow the selected text to a chosen maximum line length, or join wrapped lines back together (with an option to preserve paragraph and heading breaks)
 - **Sort Lines** — Sort the selected lines (Edit menu) numerically, ignoring whitespace, and/or case-insensitively. An optional "Using pattern" regex picks the part of each line to sort by: the entire match, or specific groups in a chosen order (e.g. `\2 \1`). Lines that don't match the pattern are kept after the sorted lines
 - **Zap Gremlins** — Configurable substitution of Unicode characters (smart quotes, em-dashes, non-breaking spaces, etc.) with ASCII equivalents; user-editable rules saved to preferences
@@ -80,7 +81,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Syntax highlighting** — Code blocks in the preview and AI chat are syntax-highlighted via highlight.js with automatic language detection and light/dark theme support
 - **Live Spellcheck** - Live spell and grammar check with customizable dictionaries and language support
 - **Mermaid diagrams** — Mermaid code blocks are rendered as diagrams in both the preview and AI chat panes and right-click to enlarge in lightbox format.
-- **Figure captions** — An image alone in its paragraph that has alt text and is wider than 128px is rendered as a `<figure>` with a visible `<figcaption>` in the preview, HTML export, and PDF. Two or more images in the same paragraph (on one line or consecutive lines) are rendered side by side as a row of figures, each with its own caption; a `{width=32%}` attribute sizes the figure within the row. `<br>` in the alt text starts a new caption line, and footnote references (`[^1]`) in the alt text become footnote links. Word export places the caption under the image, honoring `<br>`
+- **Figure captions** — An image alone in its paragraph that has alt text and is wider than 128px is rendered as a `<figure>` with a visible `<figcaption>` in the preview, HTML export, and PDF. Two or more images in the same paragraph (on one line or consecutive lines) are rendered side by side as a row of figures, each with its own caption; a `{width=32%}` attribute sizes the figure within the row. Images 128px wide or narrower (in any unit, e.g. `{width=1in}`) stay plain images, also within a row. `<br>` in the alt text starts a new caption line, and footnote references (`[^1]`) in the alt text become footnote links. Word export places the caption under the image, honoring `<br>`
 - **Preview fallback** — On platforms where JavaFX WebView is unavailable (e.g. Windows ARM64), the preview gracefully falls back to a Swing-based HTML renderer with reduced functionality
 - **Preferences** — Configurable font family and size for editor, preview, and AI chat panes; LLM vendor/model/API key settings; chat bubble colors; toolbar button highlight color
 - **Window state persistence** — Window size, divider positions, and panel visibility are remembered between sessions
@@ -134,7 +135,16 @@ Sample configurations for Amazon Bedrock, Anthropic, IBM watsonx.ai, Microsoft A
 
 ## Export Formats
 
-- **HTML** — Fully styled HTML with CSS. The export dialog offers **Embed Images** (SVG images are inlined as `<svg>` markup, bitmaps as Base64 data URIs; otherwise relative image links are preserved) and **Convert .md links to .html** (rewrites relative links to `.md`/`.markdown` files, keeping any `#fragment`)
+- **HTML** — Fully styled HTML with CSS. The export dialog offers:
+  - **Self-Contained** — turns on all five options below, so the file opens offline without loading anything from the web
+  - **Embed Images** — local bitmaps (PNG, JPEG, GIF, WebP, BMP) become Base64 data URIs
+  - **Embed SVG Images** — local and web SVG images are inlined as `<svg>` markup, with scripts and event handlers removed; otherwise they stay image links
+  - **Embed Imported Stylesheets** — local `@import` stylesheets are inlined
+  - **Convert Math to MathML** — formulas become MathML, so MathJax isn't loaded
+  - **Convert Mermaid Diagrams to SVG** — diagrams are rendered at export time and embedded as SVG, so Mermaid isn't loaded
+  - **Convert .md links to .html** — rewrites relative links to `.md`/`.markdown` files, keeping any `#fragment`
+
+  Emoji are always downloaded from Twemoji and embedded (cached in `~/.config/glowingcat/purpleplatypus/emoji-cache/`). The lightbox script is always embedded when the document has images or diagrams.
 - **PDF** — Print-to-file via the system's PDF output, with print-friendly links (URLs shown in parentheses)
 - **Word Document (DOCX)** — Export to `.docx` with:
   - Real Heading 1–6 styles (shown in Word's Navigation pane), each with a bookmark so internal `[text](#heading)` links jump to it; external links are clickable hyperlinks that show only the link text
@@ -149,6 +159,49 @@ Sample configurations for Amazon Bedrock, Anthropic, IBM watsonx.ai, Microsoft A
 - **TextPack** — Compressed `.textpack` file (zipped TextBundle) for easy sharing
 - **RTF** — Rich Text Format with headings, bold, italic, strikethrough, code, lists, and block quotes
 - **Plain Text** — Export markdown content as plain text with formatting stripped
+
+### Command-line export
+
+`purpleplatypus-export` runs the same exports without opening the editor. The output format comes from the output file's extension (`.html`, `.htm`, `.pdf`, `.docx`, `.rtf`, `.txt`, `.textbundle`, `.textpack`):
+
+```bash
+purpleplatypus-export -i notes.md -o notes.html --self-contained
+purpleplatypus-export -i notes.md -o notes.docx
+```
+
+| Option | Effect |
+|--------|--------|
+| `--self-contained` | All five embedding options below |
+| `--embed-images` | Embed local bitmap images |
+| `--embed-svg` | Embed SVG images (local or web) as inline `<svg>` |
+| `--embed-styles` | Embed local `@import` stylesheets |
+| `--mathml` (or `--embed-math`) | Convert math to MathML |
+| `--mermaid-svg` | Convert Mermaid diagrams to SVG |
+| `--convert-links` | Change links to `.md` files into links to `.html` files |
+| `--light`, `--dark` | Theme for HTML and PDF (default: the app's setting) |
+| `-h`, `--help` / `--version` | Show help or the version |
+
+The HTML options match the Export HTML dialog and are ignored for other formats. Options may start with one dash or two. The input can be a Markdown or text file, or a `.textbundle` folder. Fonts come from the app's settings. Converting math or Mermaid diagrams, Word export of diagrams, and PDF export need a graphical session. PDF export prints through the system's print service, so it needs a printer installed. The exit status is 0 on success, 1 if the export failed, and 2 for a bad command line.
+
+Installed copies include the launcher next to the app, using the app's bundled Java:
+
+| Platform | Launcher |
+|----------|----------|
+| macOS | `/Applications/PurplePlatypus.app/Contents/MacOS/purpleplatypus-export` |
+| Windows | `purpleplatypus-export.exe` in the install folder |
+| Linux | `/opt/purpleplatypus/bin/purpleplatypus-export` |
+
+From a source build, run `mvn package` and then `scripts/purpleplatypus-export.sh` (or `scripts\purpleplatypus-export.bat` on Windows), which need Java 21 or later.
+
+## Publishing to WordPress
+
+[PurplePlatypus Markdown Importer](https://github.com/richlesh/purpleplatypus-markdown-importer) is a WordPress plugin that imports PurplePlatypus (or any GitHub-flavored) Markdown into posts and pages from the block editor. It supports the same Markdown extras as PurplePlatypus: `~sub~`, `^sup^`, `++insert++`, alerts, emoji shortcodes, math, Mermaid diagrams, highlighted code, `{width=…}` image attributes, and figure captions. It also has the same right-click lightbox.
+
+- **Importing:** choose the Markdown file with its images, a folder, a ZIP file, or a TextPack exported from PurplePlatypus. Images go into the Media Library, and front matter can fill in the title, slug, date, tags, and categories.
+- **Editing:** the Markdown is kept with the post, so you can edit it in WordPress with a live preview or import a new version later.
+- **Requirements:** WordPress 7.2 and PHP 8.3 or newer.
+
+Download the plugin zip from the [latest release](https://github.com/richlesh/purpleplatypus-markdown-importer/releases/latest).
 
 ## Settings Files
 
