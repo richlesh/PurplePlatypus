@@ -20,10 +20,26 @@ public class EditorPanel extends JPanel {
     private final RSyntaxTextArea textArea;
     private final RTextScrollPane scrollPane;
 
+    /** Called before a paste; returns true if it handled the paste itself. */
+    private java.util.function.BooleanSupplier pasteInterceptor;
+
+    /** Lets the owner handle some pastes itself (for example an image on the clipboard). */
+    public void setPasteInterceptor(java.util.function.BooleanSupplier interceptor) {
+        this.pasteInterceptor = interceptor;
+    }
+
     public EditorPanel(Preferences preferences) {
         super(new BorderLayout());
 
-        textArea = new RSyntaxTextArea();
+        textArea = new RSyntaxTextArea() {
+            // Every paste path (Cmd+V, Edit menu, context menu) ends in paste()
+            @Override
+            public void paste() {
+                java.util.function.BooleanSupplier handler = pasteInterceptor;
+                if (handler != null && handler.getAsBoolean()) return;
+                super.paste();
+            }
+        };
         textArea.setSyntaxEditingStyle(SyntaxConstants.SYNTAX_STYLE_MARKDOWN);
 
         // RSyntaxTextArea 3.5.3's stock MarkdownTokenMaker emits an overlapping

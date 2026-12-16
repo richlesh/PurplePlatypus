@@ -1690,6 +1690,8 @@ public class EditorWindow {
 
     private void wireListeners() {
         editorPane.getDocument().addUndoableEditListener(undoManager);
+        // Pasting an image (a screenshot) saves it next to the document and inserts a link
+        editorPanel.setPasteInterceptor(this::pasteImageFromClipboard);
         // <<Title>> becomes a Wikipedia link as soon as the closing >> is typed
         WikiLinkExpander.install(editorPane, undoManager);
         editorPane.getDocument().addDocumentListener(new DocumentListener() {
@@ -1869,6 +1871,72 @@ public class EditorWindow {
                 }
             }
         }, true);
+    }
+
+    /**
+     * Paste handler: if the clipboard holds just an image (a screenshot), saves it as a PNG in
+     * {@code images/} next to the document and inserts {@code ![](images/paste-<date>.png)} with
+     * the caret between the brackets. Returns false to let a normal paste happen.
+     */
+    private boolean pasteImageFromClipboard() {
+        java.awt.datatransfer.Transferable clip;
+        try {
+            clip = Toolkit.getDefaultToolkit().getSystemClipboard().getContents(null);
+        } catch (IllegalStateException ex) {
+            return false; // clipboard busy; fall back to the normal paste
+        }
+        if (!ImagePaste.isImageOnly(clip)) return false;
+
+        if (currentFile == null || currentFile.getParentFile() == null) {
+            JOptionPane.showMessageDialog(frame, Messages.get("msg.pasteImage.saveFirst"),
+                    Messages.get("msg.pasteImage.title"), JOptionPane.INFORMATION_MESSAGE);
+            return true;
+        }
+        final File docDir = currentFile.getParentFile();
+        final javax.swing.text.Position insertAt;
+        try {
+            insertAt = editorPane.getDocument().createPosition(editorPane.getSelectionStart());
+        } catch (javax.swing.text.BadLocationException ex) {
+            return false;
+        }
+        final int selStart = editorPane.getSelectionStart(), selEnd = editorPane.getSelectionEnd();
+        final Image image;
+        try {
+            image = (Image) clip.getTransferData(DataFlavor.imageFlavor);
+        } catch (UnsupportedFlavorException | IOException ex) {
+            return false;
+        }
+
+        // Encoding a large screenshot can take a moment; keep the editor responsive
+        new SwingWorker<File, Void>() {
+            @Override
+            protected File doInBackground() throws Exception {
+                return ImagePaste.save(image, docDir, java.time.LocalDate.now());
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    File saved = get();
+                    String md = ImagePaste.markdownFor(saved);
+                    javax.swing.text.Document doc = editorPane.getDocument();
+                    int at = Math.min(insertAt.getOffset(), doc.getLength());
+                    // Replace the selection that was there when pasting, like a normal paste
+                    if (selEnd > selStart && at == selStart && selEnd <= doc.getLength()) {
+                        editorPane.replaceRange(md, selStart, selEnd);
+                    } else {
+                        doc.insertString(at, md, null);
+                    }
+                    editorPane.setCaretPosition(at + ImagePaste.ALT_TEXT_OFFSET);
+                } catch (Exception ex) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    JOptionPane.showMessageDialog(frame,
+                            Messages.get("msg.pasteImage.failed", cause.getMessage()),
+                            Messages.get("msg.pasteImage.title"), JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+        return true;
     }
 
     /**
