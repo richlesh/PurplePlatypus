@@ -151,10 +151,13 @@ If another program modifies a file you have open, PurplePlatypus will detect the
 | Cut | ⌘X / Ctrl+X |
 | Copy | ⌘C / Ctrl+C |
 | Paste | ⌘V / Ctrl+V |
+| Paste as Plain Text | ⇧⌘V / Ctrl+Shift+V |
 
 PurplePlatypus supports full multi-level undo and redo.
 
 Cut, Copy, and Paste follow keyboard focus. When the preview, the AI chat conversation, or the AI chat input box has focus, ⌘C / Ctrl+C copies from that pane. Copying from the preview or the AI chat conversation puts rich text (HTML plus plain text) on the clipboard, so formatting survives pasting into Word, Mail, and similar apps.
+
+In the editor, Paste also handles formatted text and images from the clipboard; see [Paste Rich Text as Markdown](#paste-rich-text-as-markdown) and [Paste Images](#paste-images). **Paste as Plain Text** (Edit menu, or the editor's context menu) pastes only the clipboard's plain text.
 
 Right-click selected text in the editor for two more commands:
 
@@ -271,6 +274,43 @@ Drag files from your desktop or file manager onto the editor:
 - **Any other file** (for example another Markdown document) is inserted as a link, `[name](path)`.
 
 Paths are relative to the current document's folder. The caret follows your mouse pointer so you can place the link precisely, and keyboard focus returns to the editor after the drop.
+
+### Paste Images
+
+Paste a screenshot, or any image copied from another program, with ⌘V / Ctrl+V, Edit -> Paste, or the context menu. PurplePlatypus saves the image as a PNG and inserts a link to it:
+
+```markdown
+![](images/paste-2026-12-16.png)
+```
+
+- The image is saved in an `images` folder next to the document (`assets` inside a `.textbundle`). The folder is created if needed.
+- The file is named `paste-` and the date. An existing file is never overwritten: a second paste on the same day becomes `paste-2026-12-16-2.png`.
+- The caret lands between the brackets so you can type the alt text, which is also the figure caption.
+- If text is selected, the link replaces it. One Undo removes the link; the saved file stays on disk.
+- A document that hasn't been saved yet has no folder, so you are asked to save it first.
+- When the clipboard also holds text (as it does when you copy from Word) or files copied in a file manager, those paste as usual.
+
+### Paste Rich Text as Markdown
+
+When the clipboard holds formatted text, pasting into the editor converts it to Markdown. This works for text copied from web pages, Word, Google Docs, and most other programs that put HTML on the clipboard.
+
+| Source | Pasted as |
+|--------|-----------|
+| Headings | `#` to `######` |
+| Bold, italic, strikethrough | `**bold**`, `*italic*`, `~~strike~~` |
+| Links | `[text](url)` |
+| Bulleted and numbered lists | `- item`, `1. item`, nested lists keep their levels |
+| Block quotes, code | `> quote`, `` `code` `` |
+| Tables | GFM pipe tables; a table without a header row uses its first row |
+| Images with a web address | `![alt](https://...)` |
+
+Some details:
+
+- Word's and Google Docs' own markup is cleaned up. This includes Word's bulleted and numbered paragraphs, which are real lists in the result, and Google Docs' bold and italic that are set by style instead of tags.
+- Images that only exist on your computer as temporary files, which is what Word and some browsers give you, can't be linked. They are left out, keeping their alt text if they have any.
+- Text with no formatting pastes as plain text, so a sentence copied from a styled web page doesn't pick up stray backslashes. Code copied from an editor or IDE also pastes as it is, without a code fence.
+- To paste only the plain text, use Edit -> **Paste as Plain Text** (⇧⌘V / Ctrl+Shift+V).
+- One Undo removes the whole paste.
 
 ---
 
@@ -960,6 +1000,7 @@ PurplePlatypus automatically saves and restores:
 | Cut | ⌘X | Ctrl+X |
 | Copy | ⌘C | Ctrl+C |
 | Paste | ⌘V | Ctrl+V |
+| Paste as Plain Text | ⇧⌘V | Ctrl+Shift+V |
 | Improve Writing (AI) | ⌥⌘I | Ctrl+Alt+I |
 | Convert Pandoc Table | ⌥⌘P | Ctrl+Alt+P |
 | Convert to Wikipedia Link | ⌥⌘W | Ctrl+Alt+W |

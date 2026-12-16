@@ -23,6 +23,19 @@ public class EditorPanel extends JPanel {
     /** Called before a paste; returns true if it handled the paste itself. */
     private java.util.function.BooleanSupplier pasteInterceptor;
 
+    /** True while {@link #pastePlain()} runs, so the interceptor is skipped. */
+    private boolean plainPasteOnce;
+
+    /** Pastes the clipboard's plain text (or whatever the editor normally pastes), ignoring the interceptor. */
+    public void pastePlain() {
+        plainPasteOnce = true;
+        try {
+            textArea.paste();
+        } finally {
+            plainPasteOnce = false;
+        }
+    }
+
     /** Lets the owner handle some pastes itself (for example an image on the clipboard). */
     public void setPasteInterceptor(java.util.function.BooleanSupplier interceptor) {
         this.pasteInterceptor = interceptor;
@@ -36,7 +49,7 @@ public class EditorPanel extends JPanel {
             @Override
             public void paste() {
                 java.util.function.BooleanSupplier handler = pasteInterceptor;
-                if (handler != null && handler.getAsBoolean()) return;
+                if (!plainPasteOnce && handler != null && handler.getAsBoolean()) return;
                 super.paste();
             }
         };

@@ -587,6 +587,11 @@ public class EditorWindow {
         pasteItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_V, shortcutMask));
         pasteItem.addActionListener(e -> focusedTextComponent().paste());
 
+        JMenuItem pastePlainItem = new JMenuItem(Messages.get("menu.edit.pastePlain"));
+        pastePlainItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_V,
+                shortcutMask | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
+        pastePlainItem.addActionListener(e -> pastePlainText());
+
         JMenuItem wrapLinesItem = new JMenuItem(Messages.get("menu.edit.wrapLines"));
         wrapLinesItem.addActionListener(e -> wrapLines());
 
@@ -604,6 +609,7 @@ public class EditorWindow {
         editMenu.add(cutItem);
         editMenu.add(copyItem);
         editMenu.add(pasteItem);
+        editMenu.add(pastePlainItem);
         editMenu.addSeparator();
         editMenu.add(wrapLinesItem);
         editMenu.add(unwrapLinesItem);
@@ -1691,7 +1697,7 @@ public class EditorWindow {
     private void wireListeners() {
         editorPane.getDocument().addUndoableEditListener(undoManager);
         // Pasting an image (a screenshot) saves it next to the document and inserts a link
-        editorPanel.setPasteInterceptor(this::pasteImageFromClipboard);
+        editorPanel.setPasteInterceptor(() -> pasteImageFromClipboard() || pasteRichTextFromClipboard());
         // <<Title>> becomes a Wikipedia link as soon as the closing >> is typed
         WikiLinkExpander.install(editorPane, undoManager);
         editorPane.getDocument().addDocumentListener(new DocumentListener() {
@@ -1758,6 +1764,8 @@ public class EditorWindow {
         ctxCopyTextOnly.addActionListener(e -> copySelectionTextOnly());
         JMenuItem ctxPaste = new JMenuItem(Messages.get("context.paste"));
         ctxPaste.addActionListener(e -> editorPane.paste());
+        JMenuItem ctxPastePlain = new JMenuItem(Messages.get("context.pastePlain"));
+        ctxPastePlain.addActionListener(e -> editorPanel.pastePlain());
         JMenuItem ctxFindInPreview = new JMenuItem(Messages.get("context.findInPreview"));
         ctxFindInPreview.addActionListener(e -> findInPreview());
         editorContextMenu.add(ctxCut);
@@ -1765,6 +1773,7 @@ public class EditorWindow {
         editorContextMenu.add(ctxCopyAsHtml);
         editorContextMenu.add(ctxCopyTextOnly);
         editorContextMenu.add(ctxPaste);
+        editorContextMenu.add(ctxPastePlain);
         editorContextMenu.addSeparator();
         editorContextMenu.add(ctxFindInPreview);
         editorPane.setPopupMenu(editorContextMenu);
@@ -1871,6 +1880,32 @@ public class EditorWindow {
                 }
             }
         }, true);
+    }
+
+    /** Edit > Paste as Plain Text: in the editor, skips the HTML-to-Markdown and image conversions. */
+    private void pastePlainText() {
+        javax.swing.text.JTextComponent target = focusedTextComponent();
+        if (target == editorPane) {
+            editorPanel.pastePlain();
+        } else {
+            target.paste();
+        }
+    }
+
+    /**
+     * Paste handler: if the clipboard holds formatted text (HTML from a web page, Word, or
+     * Google Docs), pastes it converted to Markdown. Returns false to let a normal paste happen.
+     */
+    private boolean pasteRichTextFromClipboard() {
+        String markdown;
+        try {
+            markdown = RichPaste.convert(Toolkit.getDefaultToolkit().getSystemClipboard().getContents(null));
+        } catch (IllegalStateException ex) {
+            return false; // clipboard busy; fall back to the normal paste
+        }
+        if (markdown == null) return false;
+        editorPane.replaceSelection(markdown);
+        return true;
     }
 
     /**
