@@ -46,6 +46,12 @@ public class EditorWindow {
     /** Tracks all open EditorWindow instances. */
     static final List<EditorWindow> openInstances = new ArrayList<>();
 
+    /** The editor window that was activated most recently (still set while a menu is open). */
+    private static EditorWindow lastActivated;
+
+    /** Window that activateWindow() is still trying to bring forward, or null. */
+    private static EditorWindow pendingActivation;
+
     /**
      * Timestamp (ms) at which the last accelerator-driven menu action finished,
      * used to suppress the duplicate ActionEvent that the macOS screen menu bar
@@ -197,6 +203,11 @@ public class EditorWindow {
 
             @Override
             public void windowActivated(WindowEvent e) {
+                lastActivated = EditorWindow.this;
+                // The user picked a different window; stop retrying the earlier request
+                if (pendingActivation != null && pendingActivation != EditorWindow.this) {
+                    pendingActivation = null;
+                }
                 // On macOS the native menu bar can stay bound to another window
                 // (or to a dialog that just closed), so accelerators such as Cmd+B
                 // flash a menu but do nothing. Re-bind it on every activation.
@@ -225,6 +236,8 @@ public class EditorWindow {
             @Override
             public void windowClosed(WindowEvent e) {
                 openInstances.remove(EditorWindow.this);
+                if (lastActivated == EditorWindow.this) lastActivated = null;
+                if (pendingActivation == EditorWindow.this) pendingActivation = null;
                 if (windowCount.decrementAndGet() == 0) {
                     System.exit(0);
                 } else {
@@ -333,6 +346,43 @@ public class EditorWindow {
         w.frame.toFront();
         w.refreshMenuBar();
         w.ensureFocusInThisWindow();
+        // toFront() takes effect later, and macOS can ignore it while the menu that ran
+        // this command is still closing. Retry until the window is really active, then
+        // move focus into it (requestFocusInWindow only works in the focused window).
+        pendingActivation = w;
+        retryActivation(w, ACTIVATION_RETRIES);
+    }
+
+    private static final int ACTIVATION_RETRIES = 10;
+    private static final int ACTIVATION_RETRY_MS = 40;
+
+    private static void retryActivation(EditorWindow w, int triesLeft) {
+        javax.swing.Timer t = new javax.swing.Timer(ACTIVATION_RETRY_MS, e -> {
+            if (pendingActivation != w || !w.frame.isDisplayable()) return;
+            if (w.frame.isActive()) {
+                pendingActivation = null;
+                w.refreshMenuBar();
+                w.ensureFocusInThisWindow();
+                return;
+            }
+            w.frame.toFront();
+            if (triesLeft > 1) {
+                retryActivation(w, triesLeft - 1);
+            } else {
+                pendingActivation = null;
+            }
+        });
+        t.setRepeats(false);
+        t.start();
+    }
+
+    /**
+     * The editor window the user is working in: the active one, or, while a menu is open
+     * and no window reports itself active, the one activated last.
+     */
+    static EditorWindow currentInstance() {
+        EditorWindow active = activeInstance();
+        return active != null ? active : lastActivated;
     }
 
     /**
@@ -872,7 +922,8 @@ public class EditorWindow {
                 JMenuItem previousItem = new JMenuItem(Messages.get("menu.window.previous"));
                 previousItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_COMMA, shortcutMask | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
                 previousItem.addActionListener(ev -> {
-                    int idx = openInstances.indexOf(EditorWindow.this);
+                    EditorWindow current = currentInstance();
+                    int idx = openInstances.indexOf(current != null ? current : EditorWindow.this);
                     if (idx >= 0 && openInstances.size() > 1) {
                         int prev = (idx - 1 + openInstances.size()) % openInstances.size();
                         EditorWindow target = openInstances.get(prev);
@@ -885,7 +936,8 @@ public class EditorWindow {
                 JMenuItem nextItem = new JMenuItem(Messages.get("menu.window.next"));
                 nextItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_PERIOD, shortcutMask | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
                 nextItem.addActionListener(ev -> {
-                    int idx = openInstances.indexOf(EditorWindow.this);
+                    EditorWindow current = currentInstance();
+                    int idx = openInstances.indexOf(current != null ? current : EditorWindow.this);
                     if (idx >= 0 && openInstances.size() > 1) {
                         int next = (idx + 1) % openInstances.size();
                         EditorWindow target = openInstances.get(next);
@@ -939,11 +991,13 @@ public class EditorWindow {
 
                 windowMenu.addSeparator();
 
-                // Window list
+                // Window list. Check the window that is really active: on macOS this menu
+                // bar can still belong to the previous window right after a switch.
+                EditorWindow current = currentInstance();
                 for (EditorWindow instance : openInstances) {
                     String title = instance.frame.getTitle();
                     JCheckBoxMenuItem windowItem = new JCheckBoxMenuItem(title);
-                    windowItem.setSelected(instance == EditorWindow.this && frame.isFocused());
+                    windowItem.setSelected(instance == current);
                     windowItem.addActionListener(ev -> activateWindow(instance));
                     windowMenu.add(windowItem);
                 }
