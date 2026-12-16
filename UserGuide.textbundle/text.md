@@ -77,7 +77,7 @@ The editor window consists of:
 
 <div style="text-align: center;">
 
-![Editor Window](assets/EditorWindow.png){width=100%}
+![Editor Window](assets/EditorWindow.png){width=75%}
 
 </div>
 
@@ -99,7 +99,7 @@ The toolbar at the top shows:
   
 <div style="text-align: center;">
 
-![Toolbar](assets/Toolbar.png){width=100%}
+![Toolbar](assets/Toolbar.png){width=75%}
 
 </div>
 
@@ -183,7 +183,7 @@ Lines that don't match the pattern are kept after the sorted lines.
 
 <div style="text-align: center;">
 
-![Sort Lines Dialog](assets/SortLinesDialog.png){width=50%}
+![Sort Lines Dialog](assets/SortLinesDialog.png){width=75%}
 
 </div>
 
@@ -299,7 +299,7 @@ Actions:
 
 <div style="text-align: center;">
 
-![Find Dialog](assets/FindDialog.png){width=50%}
+![Find Dialog](assets/FindDialog.png){width=75%}
 
 </div>
 
@@ -317,7 +317,7 @@ Use the "+" button to save frequently used search or replace phrases. Use the "-
 
 <div style="text-align: center;">
 
-![Replace Dialog](assets/ReplaceDialog.png){width=50%}
+![Replace Dialog](assets/ReplaceDialog.png){width=75%}
 
 </div>
 
@@ -520,7 +520,7 @@ PurplePlatypus uses CommonMark with the following extensions:
 
 <div style="text-align: center;">
 
-![Lightbox Viewer](assets/Lightbox.png){width=100%}
+![Lightbox Viewer](assets/Lightbox.png){width=75%}
 
 </div>
 
@@ -775,7 +775,7 @@ Before asking for the file name, Export HTML asks which of these options to use:
 
 <div style="text-align: center;">
 
-![Export HTML Dialog](assets/ExportHTMLDialog.png){width=35%}
+![Export HTML Dialog](assets/ExportHTMLDialog.png){width=50%}
 
 </div>
 
