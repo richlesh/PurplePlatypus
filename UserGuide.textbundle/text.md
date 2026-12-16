@@ -501,6 +501,19 @@ Headings can be added or selected text converted to a heading using the six stan
 
 Heading commands replace any existing heading prefix on the current line.
 
+Below Heading 6, two more commands change a heading by one level:
+
+| Command | Shortcut | Effect |
+|---------|----------|--------|
+| Increase Heading | ⌥⌘. / Ctrl+Alt+. | Adds a `#`: `## Title` becomes `### Title` |
+| Decrease Heading | ⌥⌘, / Ctrl+Alt+, | Removes a `#`: `### Title` becomes `## Title` |
+
+- They work on every line the selection touches, or on the caret's line when nothing is selected, and one Undo reverses the whole change.
+- A plain text line counts as level 0: Increase Heading turns it into a Heading 1, and Decrease Heading on a Heading 1 turns it back into plain text. A heading stops at Heading 6.
+- Blank lines, list items, quotes, tables, indented code, and everything inside fenced code blocks are left alone.
+- Indentation and closing `#` marks (`## Title ##`) are kept.
+- The keys are the ones that type `≥` and `≤` with Option on a Mac keyboard. ⇧⌘, and ⇧⌘. are the Previous Window and Next Window commands.
+
 ### Horizontal Rule
 
 The Horizontal Rule menu item inserts a horizontal rule at the current cursor position.
@@ -1148,6 +1161,8 @@ PurplePlatypus automatically saves and restores:
 | Unordered List | ⇧⌘U | Ctrl+Shift+U |
 | Task List | ⇧⌘T | Ctrl+Shift+T |
 | Heading 1–6 | ⌘1–⌘6 | Ctrl+1–Ctrl+6 |
+| Increase Heading | ⌥⌘. | Ctrl+Alt+. |
+| Decrease Heading | ⌥⌘, | Ctrl+Alt+, |
 | Horizontal Rule | ⌘- | Ctrl+- |
 
 ### Export

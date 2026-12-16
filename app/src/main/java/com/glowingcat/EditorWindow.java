@@ -919,6 +919,18 @@ public class EditorWindow {
         markdownMenu.add(h4Item);
         markdownMenu.add(h5Item);
         markdownMenu.add(h6Item);
+
+        // Option+Command+. / Option+Command+, (the keys that type >= and <=): one # more or fewer
+        JMenuItem increaseHeadingItem = new JMenuItem(Messages.get("menu.markdown.increaseHeading"));
+        increaseHeadingItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_PERIOD,
+                shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
+        increaseHeadingItem.addActionListener(debounced(() -> changeHeadingLevel(1)));
+        JMenuItem decreaseHeadingItem = new JMenuItem(Messages.get("menu.markdown.decreaseHeading"));
+        decreaseHeadingItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_COMMA,
+                shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
+        decreaseHeadingItem.addActionListener(debounced(() -> changeHeadingLevel(-1)));
+        markdownMenu.add(increaseHeadingItem);
+        markdownMenu.add(decreaseHeadingItem);
         markdownMenu.addSeparator();
         markdownMenu.add(hrItem);
         markdownMenu.addSeparator();
@@ -4605,6 +4617,20 @@ public class EditorWindow {
      * Replaces the current line's content with a heading prefix followed by the line text
      * (stripping any existing heading prefix first).
      */
+    /** Adds ({@code delta} 1) or removes (-1) a {@code #} on the heading lines the selection touches. */
+    private void changeHeadingLevel(int delta) {
+        String text = editorPane.getText();
+        HeadingLevel.Result r = HeadingLevel.change(text, editorPane.getSelectionStart(),
+                editorPane.getSelectionEnd(), delta);
+        if (r == null) return;
+        OutlineSections.replaceText(editorPane, undoManager, text, r.text());
+        if (r.selStart() == r.selEnd()) {
+            editorPane.setCaretPosition(r.selStart());
+        } else {
+            editorPane.select(r.selStart(), r.selEnd());
+        }
+    }
+
     private void prefixCurrentLine(String prefix) {
         String fullText = editorPane.getText();
         int caret = editorPane.getCaretPosition();

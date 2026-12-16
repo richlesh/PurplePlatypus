@@ -35,7 +35,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Undo/Redo** — Full multi-level undo and redo support
 - **Clipboard** — Cut, Copy, and Paste via the Edit menu; they follow keyboard focus, so ⌘/Ctrl+C copies from the preview, the AI chat conversation, or the AI chat input box when that pane is focused. Copying from the preview or AI chat conversation puts rich text (HTML plus plain text) on the clipboard so formatting survives pasting into Word, Mail, and similar apps
 - **Markdown formatting** — Bold, Italic, Underline (Insert, `++text++`), Strikethrough, Superscript, Subscript, and Center via the Markdown menu (enabled when text is selected). Except for Center, these commands toggle: running one on text that already has that formatting removes it. Bold and Italic combine, so Bold on `*text*` gives `***text***`
-- **Headings** — Insert Heading 1 through Heading 6 via the Markdown menu (replaces any existing heading prefix)
+- **Headings** — Insert Heading 1 through Heading 6 via the Markdown menu (replaces any existing heading prefix); Increase Heading (⌘/Ctrl+⌥/Alt+.) and Decrease Heading (⌘/Ctrl+⌥/Alt+,) add or remove one `#` on the heading lines in the selection
 - **Horizontal Rule** — Insert a `---` separator via the Markdown menu
 - **Footnotes** — Insert footnote references and definitions via the Markdown menu
 - **Image drag-and-drop** — Drag GIF, JPEG, PNG, SVG, BMP, or WebP files onto the editor to insert markdown image links with relative paths; the caret tracks the pointer for precise placement
