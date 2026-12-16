@@ -83,7 +83,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Emoji shortcode validation** — Unknown `:shortcode:` tokens are flagged in the editor with an orange squiggly underline; right-click an underlined shortcode for a list of similar valid shortcodes (prefix, contains, or spelled-like) to replace it with. The known set is the bundled gemoji dataset and can be refreshed on launch from `https://api.github.com/emojis`
 - **Subscript & superscript syntax** — Inline `~subscript~` and `^superscript^` render as `<sub>`/`<sup>` (single tildes; `~~strikethrough~~` is preserved, and code spans are left literal)
 - **Styled preview** — Clean, readable HTML output with custom CSS styling and MathJax support
-- **Custom stylesheet** — Choose your own CSS file in Settings to restyle the preview, HTML export, and PDF export in every open window; the Export HTML and Export PDF dialogs have their own stylesheet chooser, which starts with the Settings choice. The file is added after the built-in style, so it can override it; its local `@import` rules are inlined, and `body.dark-mode` styles it in dark mode. `purpleplatypus-export --css FILE` does the same from the command line
+- **Custom stylesheet** — Choose your own CSS file in Settings to restyle the preview, HTML export, and PDF export in every open window; the Export HTML and Export PDF dialogs have their own stylesheet chooser, which starts with the Settings choice. The file is added after the built-in style, so it can override it; its local `@import` rules are inlined, and `body.dark-mode` styles it in dark mode. `purpleplatypus-export --css FILE` does the same from the command line. Both export dialogs also have an **Embed PurplePlatypus Stylesheet** checkbox (on by default); turn it off to leave out every PurplePlatypus style (`preview.css` / `preview_dark.css`, your font settings, and the emoji, keyboard-symbol, code-highlighting, and lightbox styles, so the exported page has no lightbox) and use only your own stylesheet, or the browser's defaults if you have none (`--no-builtin-css` on the command line)
 - **Math** — `$$…$$` and `\[…\]` display math, and `$…$` or `\(…\)` inline math. Inline `$…$` follows the Pandoc rule: the opening `$` must be followed by a non-space character and the closing `$` preceded by one and not followed by a digit, so prices such as `$2,495 (or $8,100)` stay plain text. Write `\$` for a literal dollar sign
 - **Syntax highlighting** — Code blocks in the preview and AI chat are syntax-highlighted via highlight.js with automatic language detection and light/dark theme support
 - **Live Spellcheck** - Live spell and grammar check with customizable dictionaries and language support
@@ -187,6 +187,7 @@ purpleplatypus-export -i notes.md -o notes.docx
 | `--mermaid-svg` | Convert Mermaid diagrams to SVG |
 | `--convert-links` | Change links to `.md` files into links to `.html` files |
 | `--css FILE` | Stylesheet for HTML and PDF, instead of the one in Settings (`--css=` for the built-in style only) |
+| `--no-builtin-css` | Leave out all PurplePlatypus styles (HTML and PDF); your `--css` or Settings stylesheet is still used |
 | `--light`, `--dark` | Theme for HTML and PDF (default: the app's setting) |
 | `-h`, `--help` / `--version` | Show help or the version |
 

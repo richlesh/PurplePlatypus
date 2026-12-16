@@ -200,6 +200,16 @@ public final class ImageCaptions {
         return size.length == 2 ? size : null;
     }
 
+    /**
+     * Natural {width, height} of an image file in CSS pixels, read from its header (SVG from its
+     * root tag), or null if the file can't be read or its format is unknown.
+     */
+    public static double[] fileSize(File file) {
+        if (file == null || !file.isFile()) return null;
+        double[] size = readSize(file);
+        return size.length == 2 ? size : null;
+    }
+
     /** Natural {width, height} of a local image file (or, during export, a web image), or null if unknown. */
     private static double[] naturalSize(String dest, File baseDir) {
         if (dest == null || dest.isEmpty()) return null;

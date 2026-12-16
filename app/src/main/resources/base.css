@@ -1,0 +1,19 @@
+/*
+ * Base styles for the preview, HTML export, and PDF export: your font and selection
+ * settings. The names in braces are replaced by the values from Settings when the page
+ * is built.
+ */
+body {
+    font-family: '${fontFamily}', sans-serif;
+    font-size: ${fontSize}pt;
+}
+
+code,
+pre {
+    font-family: '${codeFontFamily}', monospace;
+    font-size: ${codeFontSize}pt;
+}
+
+::selection {
+    background: ${selectionColor};
+}

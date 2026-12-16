@@ -8,6 +8,51 @@ description: "A comprehensive showcase of Markdown features."
 
 # Markdown Feature Demo
 
+## Table of Contents
+
+1. [Headings](#1-headings)
+- [H2 Heading](#h2-heading)
+    - [H3 Heading](#h3-heading)
+2. [Text Formatting](#2-text-formatting)
+3. [Lists](#3-lists)
+    - [Unordered List](#unordered-list)
+    - [Ordered List](#ordered-list)
+    - [Task List ([GFM Extension](#16-github-flavored-markdown-extensions))](#task-list-gfm-extension16-github-flavored-markdown-extensions)
+4. [Links](#4-links)
+5. [Blockquotes](#5-blockquotes)
+6. [Code Blocks](#6-code-blocks)
+    - [Fenced code block with syntax highlighting](#fenced-code-block-with-syntax-highlighting)
+7. [Tables ([GFM Extension](#16-github-flavored-markdown-extensions))](#7-tables-gfm-extension16-github-flavored-markdown-extensions)
+8. [Images](#8-images)
+    - [Image Style Attributes](#image-style-attributes)
+    - [Bitmap and SVG Support](#bitmap-and-svg-support)
+9. [Math Notation (LaTeX using MathJax.js)](#9-math-notation-latex-using-mathjaxjs)
+    - [Common Examples](#common-examples)
+10. [Footnotes ([GFM Extension](#16-github-flavored-markdown-extensions))](#10-footnotes-gfm-extension16-github-flavored-markdown-extensions)
+11. [Mermaid Charts and Diagrams (Using mermaid.js)](#11-mermaid-charts-and-diagrams-using-mermaidjs)
+12. [Horizontal Rules](#12-horizontal-rules)
+13. [Escaping Characters](#13-escaping-characters)
+14. [HTML in Markdown](#14-html-in-markdown)
+15. [Export Formats](#15-export-formats)
+    - [HTML](#html)
+    - [PDF](#pdf)
+    - [Markdown](#markdown)
+    - [TextBundle](#textbundle)
+    - [RTF](#rtf)
+16. [GitHub Flavored Markdown Extensions](#16-github-flavored-markdown-extensions)
+    - [Links](#links)
+    - [Tables](#tables)
+    - [Strikethrough](#strikethrough)
+    - [Subscript and Superscript](#subscript-and-superscript)
+    - [Task Lists](#task-lists)
+    - [Emoji Shortcodes (via https://api.github.com/emojis)](#emoji-shortcodes-via-httpsapigithubcomemojis)
+    - [Alerts / Callouts](#alerts-callouts)
+    - [Autolinks](#autolinks)
+    - [Footnotes](#footnotes)
+
+---
+
+
 Welcome to a comprehensive demonstration of **Markdown** features supported by PurplePlatypus.
 
 ---
@@ -28,12 +73,12 @@ Welcome to a comprehensive demonstration of **Markdown** features supported by P
 - **Bold text** using double asterisks
 - *Italic text* using single asterisks
 - ***Bold and italic*** combined using three asterisks
-- ~~Strikethrough text~~ using double tildes ([GFM Extension](#15-github-flavored-markdown-extensions))
+- ~~Strikethrough text~~ using double tildes ([GFM Extension](#16-github-flavored-markdown-extensions))
 - ++Underlined text++ using double plus
 - `Inline code` using backticks
 - Regular text with a line break
-- ~sub~script using single tildes ([GFM Extension](#15-github-flavored-markdown-extensions))
-- ^super^script using single carats ([GFM Extension](#15-github-flavored-markdown-extensions))
+- ~sub~script using single tildes ([GFM Extension](#16-github-flavored-markdown-extensions))
+- ^super^script using single carats ([GFM Extension](#16-github-flavored-markdown-extensions))
 
 ---
 
@@ -56,7 +101,7 @@ Welcome to a comprehensive demonstration of **Markdown** features supported by P
    2. Sub-step B
 3. Third step
 
-### Task List ([GFM Extension](#15-github-flavored-markdown-extensions))
+### Task List ([GFM Extension](#16-github-flavored-markdown-extensions))
 
 
 - [x] Write the introduction
@@ -74,26 +119,25 @@ You can also use reference-style links like [this one](#6-code-blocks) to headin
 
 You can also use reference-style links like [this one](#my-target) to arbitrary named anchor using HTML.
 
-You can also link to other markdown documents ([GFM Extension](#15-github-flavored-markdown-extensions))...
+You can also link to other markdown documents ([GFM Extension](#16-github-flavored-markdown-extensions))...
 
 - [Emoji Demo](emoji_demo.md)
 - [Languages Demo](languages_demo.md)
 - [Mermaid Demo](mermaid_demo.md)
-- [Stress Demo](stress_1M.md)
 - [Table Demo](table_demo.md#lanthanides-and-actinides)
-- [Github Emoji Shortcuts](github_emoji_shortcuts.html)
+- [Emoji Demo](emoji_demo.md)
+- [Github Emoji Shortcuts](github_emoji_shortcuts.md)
 
-<a id="my-target"></a>https://glowingcat.com "Example Website"
+<a id="my-target"></a>[Example External Website](https://glowingcat.com)
 
 Missing local .html links fallback to try as a .md link for testing without need to convert all documents to HTML...
 
 - [Emoji Demo](emoji_demo.html)
 - [Languages Demo](languages_demo.html)
 - [Mermaid Demo](mermaid_demo.html)
-- [Stress Demo](stress_1M.html)
 - [Table Demo](table_demo.html#lanthanides-and-actinides)
-- [Github Emoji Shortcuts](github_emoji_shortcuts.md)
-
+- [Emoji Demo](emoji_demo.html)
+- [Github Emoji Shortcuts](github_emoji_shortcuts.html)
 ---
 
 ## 5. Blockquotes
@@ -122,7 +166,7 @@ def greet(name):
 
 ---
 
-## 7. Tables ([GFM Extension](#15-github-flavored-markdown-extensions))
+## 7. Tables ([GFM Extension](#16-github-flavored-markdown-extensions))
 
 | Feature        | Supported | Notes                       |
 |----------------|:---------:|-----------------------------|
@@ -155,7 +199,7 @@ Cells can also contain **formatting**, `code`, and [links](https://glowingcat.co
 
 <div style="text-align: center;">
 
-![Purple Platypus](mascot.png)
+[![Check out the Purple Platypus Markdown<br>editor on our website.](mascot.png)](https://www.glowingcat.com/PurplePlatypus.html)
 
 </div>
 
@@ -209,7 +253,7 @@ Greek letters and subscripts can be mixed inline too, such as $\alpha_1, \beta_2
 
 ---
 
-## 10. Footnotes ([GFM Extension](#15-github-flavored-markdown-extensions))
+## 10. Footnotes ([GFM Extension](#16-github-flavored-markdown-extensions))
 
 This is a line with a footnote[^1]
 
@@ -267,23 +311,25 @@ For more information, see the [Mermaid syntax documentation](https://mermaid.js.
 
 ---
 
-## 11. Horizontal Rules
+## 12. Horizontal Rules
 
 Use three or more dashes, asterisks, or underscores:
 
 ---
 
-## 12. Escaping Characters
+## 13. Escaping Characters
 
 Use a backslash to escape special characters: \*, \`, \#.
 
 ---
 
-## 13. HTML in Markdown
+## 14. HTML in Markdown
 
 You can embed <u>HTML tags</u> directly, like <sub>subscript</sub> and <sup>superscript</sup>
 
-## 14. Export Formats
+---
+
+## 15. Export Formats
 
 PurplePlatypus lets you export your document to several formats, so you can
 share your work wherever it needs to go.
@@ -341,7 +387,9 @@ Pages — and pastes nicely into emails and other rich-text fields.
 > blocks — may be simplified or dropped during export. For documents that rely
 > on those features, HTML or PDF will preserve them more faithfully.
 
-## 15. GitHub Flavored Markdown Extensions
+---
+
+## 16. GitHub Flavored Markdown Extensions
 
 PurplePlatypus supports a range of GitHub Flavored Markdown (GFM) extensions
 beyond standard CommonMark. Here they are in action.

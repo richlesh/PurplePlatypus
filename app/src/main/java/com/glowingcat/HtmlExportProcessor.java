@@ -172,6 +172,9 @@ final class HtmlExportProcessor {
      * tag and making it responsive otherwise. Returns null if no usable root {@code <svg>}
      * element is found.
      */
+    /** The sizing style given to an embedded SVG that has no requested size. */
+    static final String DEFAULT_SVG_STYLE = "max-width:100%;height:auto";
+
     /** Class on SVG images inlined by export; lightbox.js opens elements with it. */
     static final String EMBEDDED_SVG_CLASS = "embedded-svg";
 
@@ -252,7 +255,7 @@ final class HtmlExportProcessor {
 
         String style;
         if (reqW == null && reqH == null) {
-            style = "max-width:100%;height:auto";
+            style = DEFAULT_SVG_STYLE;
         } else {
             attrs = removeAttr(removeAttr(attrs, "width"), "height");
             if (reqW != null && reqW.trim().endsWith("%") && reqH == null) {

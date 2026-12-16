@@ -29,6 +29,7 @@ public class ImageDialog extends JDialog {
     private final JTextField pathField;
     private final JTextField widthField;
     private final JTextField heightField;
+    private final JLabel sourceSizeLabel;
     private final JCheckBox centerCheckBox;
     private final JFrame ownerFrame;
     private final File documentFile;
@@ -148,37 +149,49 @@ public class ImageDialog extends JDialog {
         browseButton.addActionListener(e -> browseForImage());
         contentPanel.add(browseButton, gbc);
 
-        // Width field
-        gbc.gridx = 0;
+        // Size of the source image file
+        gbc.gridx = 1;
         gbc.gridy = 2;
-        gbc.gridwidth = 1;
+        gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
-        contentPanel.add(new JLabel(Messages.get("dialog.image.width")), gbc);
+        sourceSizeLabel = new JLabel();
+        contentPanel.add(sourceSizeLabel, gbc);
 
-        gbc.gridx = 1;
-        gbc.gridwidth = 2;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.weightx = 1.0;
-        widthField = new JTextField(10);
-        installDimensionField(widthField, existingWidth);
-        contentPanel.add(widthField, gbc);
-
-        // Height field
+        // Width and height on one line
         gbc.gridx = 0;
         gbc.gridy = 3;
         gbc.gridwidth = 1;
         gbc.fill = GridBagConstraints.NONE;
         gbc.weightx = 0;
-        contentPanel.add(new JLabel(Messages.get("dialog.image.height")), gbc);
+        contentPanel.add(new JLabel(Messages.get("dialog.image.width")), gbc);
+
+        widthField = new JTextField(8);
+        installDimensionField(widthField, existingWidth);
+        heightField = new JTextField(8);
+        installDimensionField(heightField, existingHeight);
+
+        JPanel sizePanel = new JPanel(new GridBagLayout());
+        GridBagConstraints sg = new GridBagConstraints();
+        sg.gridy = 0;
+        sg.fill = GridBagConstraints.HORIZONTAL;
+        sg.weightx = 1.0;
+        sg.gridx = 0;
+        sizePanel.add(widthField, sg);
+        sg.gridx = 1;
+        sg.weightx = 0;
+        sg.insets = new Insets(0, 12, 0, 6);
+        sizePanel.add(new JLabel(Messages.get("dialog.image.height")), sg);
+        sg.gridx = 2;
+        sg.weightx = 1.0;
+        sg.insets = new Insets(0, 0, 0, 0);
+        sizePanel.add(heightField, sg);
 
         gbc.gridx = 1;
         gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        heightField = new JTextField(10);
-        installDimensionField(heightField, existingHeight);
-        contentPanel.add(heightField, gbc);
+        contentPanel.add(sizePanel, gbc);
 
         // Center checkbox
         gbc.gridx = 0;
@@ -189,6 +202,7 @@ public class ImageDialog extends JDialog {
         centerCheckBox = new JCheckBox(Messages.get("menu.markdown.center"), existingCenter);
         contentPanel.add(centerCheckBox, gbc);
 
+        updateSourceSize();
         add(contentPanel, BorderLayout.CENTER);
 
         // Buttons
@@ -253,6 +267,43 @@ public class ImageDialog extends JDialog {
             imagePath = imageFile.getAbsolutePath();
         }
         pathField.setText(imagePath);
+        updateSourceSize();
+    }
+
+    /**
+     * Shows the selected image's own size as "Source: 400 x 200". Shows a dash when no image is
+     * chosen, the image is on the web, or its size can't be read.
+     */
+    private void updateSourceSize() {
+        double[] size = ImageCaptions.fileSize(resolveImageFile());
+        if (size == null) {
+            sourceSizeLabel.setText(Messages.get("dialog.image.sourceUnknown"));
+        } else {
+            sourceSizeLabel.setText(Messages.get("dialog.image.source", formatPixels(size[0]), formatPixels(size[1])));
+        }
+    }
+
+    /** The chosen image as a local file (relative paths resolve against the document), or null. */
+    private File resolveImageFile() {
+        if (imagePath.isEmpty()) return null;
+        String lower = imagePath.toLowerCase();
+        if (lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("data:")) return null;
+        File f = new File(imagePath);
+        if (!f.isAbsolute()) {
+            if (documentFile == null || documentFile.getParentFile() == null) return null;
+            File dir = documentFile.getParentFile();
+            f = new File(dir, imagePath);
+            if (!f.isFile() && dir.getName().toLowerCase().endsWith(".textbundle")) {
+                File inAssets = new File(new File(dir, "assets"), imagePath);
+                if (inAssets.isFile()) f = inAssets;
+            }
+        }
+        return f;
+    }
+
+    /** A pixel size without a trailing ".0". */
+    static String formatPixels(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(Math.round(v * 10) / 10.0);
     }
 
     /** Returns whether the user clicked Save. */

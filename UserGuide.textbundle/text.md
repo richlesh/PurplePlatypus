@@ -567,7 +567,7 @@ Each command opens a dialog for entering the details of the item. If the cursor 
 
 #### Image Dialog
 
-Enter the alt text and choose the image file. The **Browse...** button accepts GIF, JPEG, PNG, SVG, BMP, and WebP files. The optional **Width** and **Height** fields add a size such as `{width=50%}` or `{height=2in}`, and **Center** centers the image.
+Enter the alt text and choose the image file. The **Browse...** button accepts GIF, JPEG, PNG, SVG, BMP, and WebP files. **Source** shows the image file's own width and height in pixels, which helps in choosing a size. The optional **Width** and **Height** fields, side by side on one line, add a size such as `{width=50%}` or `{height=2in}`, and **Center** centers the image.
 
 #### Table Dialog
 
@@ -882,7 +882,7 @@ Export your Markdown to various formats:
 | Format | Shortcut | Description |
 |--------|----------|-------------|
 | HTML | ⇧⌥⌘L / Ctrl+Alt+Shift+L | Fully styled HTML with CSS; see [HTML Export Options](#html-export-options) |
-| PDF | ⇧⌥⌘P / Ctrl+Alt+Shift+P | Print-quality PDF (URLs shown in parentheses); asks for an optional [stylesheet](#custom-stylesheets) |
+| PDF | ⇧⌥⌘P / Ctrl+Alt+Shift+P | Print-quality PDF (URLs shown in parentheses); asks for an optional [stylesheet](#custom-stylesheets), and whether to embed PurplePlatypus's own |
 | TextBundle | ⇧⌥⌘B / Ctrl+Alt+Shift+B | .textbundle package with images in assets/ |
 | TextPack | ⇧⌥⌘Z / Ctrl+Alt+Shift+Z | Compressed .textpack (zipped TextBundle) |
 | RTF | ⇧⌥⌘R / Ctrl+Alt+Shift+R | Rich Text with headings, bold, italic, lists |
@@ -900,6 +900,7 @@ Before asking for the file name, Export HTML asks which of these options to use:
   - **Convert Math to MathML** — Formulas are converted to MathML, which browsers display without MathJax
   - **Convert Mermaid Diagrams to SVG** — Diagrams are drawn during the export and written into the file as SVG
 - **Convert .md links to .html** — Links to `.md` and `.markdown` files are changed to `.html`, keeping any `#heading`
+- **Embed PurplePlatypus Stylesheet** — On by default. Turn it off to leave out every PurplePlatypus style: the built-in style (`preview.css`, or `preview_dark.css` in dark mode), your font settings, and the styles for emoji, keyboard symbols, code highlighting, and the lightbox. Only your custom stylesheet applies, or the browser's defaults if you have none. Without its styles the lightbox can't work, so it isn't included. Emoji images have no size without a style, so add a rule such as `img.emoji { height: 1.2em; }` to your stylesheet. Math (MathML) and Mermaid diagrams keep the styling they are generated with, and a `{width=…}` or `{height=…}` size stays on its image. The PDF export dialog has the same checkbox.
 - **Custom stylesheet** — A CSS file added after the built-in style; see [Custom Stylesheets](#custom-stylesheets). The field starts with the stylesheet from Settings; click **Clear** to export with only the built-in style. The file's CSS is written into the page, so the exported file doesn't need the stylesheet next to it. Relative `url(...)` references in it are left as written, so use web addresses or `data:` URLs for fonts and images, or keep them in the same relative place next to the HTML file.
 
 <div style="text-align: center;">
@@ -943,6 +944,7 @@ purpleplatypus-export -i notes.md -o notes.docx
 | `--mermaid-svg` | Convert Mermaid Diagrams to SVG |
 | `--convert-links` | Convert .md links to .html |
 | `--css FILE` | Stylesheet for HTML and PDF, instead of the one in Settings (`--css=` with no file uses only the built-in style) |
+| `--no-builtin-css` | Leave out all PurplePlatypus styles (HTML and PDF); your `--css` or Settings stylesheet is still used |
 | `--light`, `--dark` | Theme for HTML and PDF (default: your setting) |
 | `-h`, `--help` / `--version` | Show help or the version |
 
@@ -1065,6 +1067,8 @@ Click **Choose...** to pick a CSS file, or **Clear** to go back to the built-in 
 ### Custom Stylesheets
 
 A custom stylesheet restyles the preview and the HTML and PDF exports without touching the built-in style. Set one for everything in Settings, or choose a different one for a single HTML or PDF export in the export dialog. (Word, RTF, and plain text exports don't use stylesheets.)
+
+Both export dialogs also have an **Embed PurplePlatypus Stylesheet** checkbox. Turn it off to leave every PurplePlatypus style out of that export, and use only your stylesheet, or the browser's defaults if you have none. This affects only the export; the preview and your settings don't change.
 
 How it works:
 

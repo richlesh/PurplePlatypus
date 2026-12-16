@@ -1,12 +1,52 @@
-/* Sample Styles */
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..800;1,100..800&display=swap');
+@font-face {
+  font-family: 'DejaVu Sans';
+  src: url('https://cdn.jsdelivr.net/gh/dejavu-fonts/dejavu-fonts@main/ttf/DejaVuSans.ttf') format('truetype');
+}
+
+/* Base Styles */
+
+body {
+    font-family: Aptos, Calibri, "DejaVu Sans", "Noto Sans", Arial, -apple-system, sans-serif;
+    font-size: 14pt;
+}
+
+code,
+pre {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12pt;
+}
+
+::selection {
+    background: #B482FF;
+}
+
+/* PurplePlatypus Styles - Light Mode */
+
+::-webkit-scrollbar {
+    width: 11px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f0f0f0;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #c0c0c0;
+    border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #a0a0a0;
+}
 
 body {
     padding: 10px;
     padding-right: 18px;
-    line-height: 1.2;
+    line-height: 1.6;
     overflow-x: hidden;
-    direction: auto;
-	font-family: Aptos, Calibri, "DejaVu Sans", "Helvetica", sans-serif;
 }
 
 p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th {
@@ -14,7 +54,7 @@ p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th {
 }
 
 h1, h2, h3, h4, h5, h6 {
-    color: #00f;
+    color: #333;
     font-weight: bold;
     margin: 0.5em 0;
     line-height: 1.1;
@@ -45,19 +85,19 @@ h6 {
 }
 
 code {
-    color: #00F;
-    background: #ddd;
+    color: #333333;
+    background: #f5eee2;
     padding: 2px 6px;
     border-radius: 3px;
 }
 
 pre {
-    color: #0f0;
-    background: #aaa;
+    color: #333333;
+    background: #f5eee2;
     padding: 10px;
     border-radius: 5px;
     overflow-x: auto;
-    line-height: 1.2;
+    line-height: 1.4;
 }
 
 pre code {
@@ -72,25 +112,25 @@ pre code.hljs {
 }
 
 blockquote {
-    border-left: 4px solid #f00;
+    border-left: 4px solid #ccc;
     margin-left: 0;
     padding-left: 16px;
-    color: #f00;
+    color: #333333;
 }
 
 table {
-    color: #bbf;
+    color: #333333;
     border-collapse: collapse;
     margin: 12px auto;
     display: table;
-    width: 80%;
+    width: 100%;
     max-width: 100%;
     overflow-x: auto;
     table-layout: auto;
 }
 
 th, td {
-    border: 1px solid #00f;
+    border: 1px solid #cbcbcb;
     padding: 6px 12px;
     white-space: normal;
     word-break: keep-all;
@@ -103,16 +143,16 @@ td[align=right], th[align=right] { text-align: right; }
 
 th {
     color: #ffffff;
-    background-color: #00f;
+    background-color: #888888;
     font-weight: bold;
 }
 
 tr:nth-child(even) {
-    background-color: #fdd;
+    background-color: #f7f7f7;
 }
 
 tr:nth-child(odd) {
-    background-color: #dfd;
+    background-color: #ffffff;
 }
 
 img {
@@ -179,7 +219,7 @@ figcaption, .pp-caption {
 }
 
 a {
-    color: #f00;
+    color: #0366d6;
 }
 
 li {
@@ -255,3 +295,219 @@ mjx-container svg {
 .callout-caution     { border-left-color: #cf222e; }
 .callout-caution .callout-title     { color: #cf222e; }
 
+/* Emoji images (Twemoji, or GitHub's emoji images): sized to the text around them */
+img.emoji {
+    height: 1.2em;
+    width: 1.2em;
+    vertical-align: -0.2em;
+    margin: 0 0.05em;
+    display: inline-block;
+}
+
+/*
+ * Keyboard symbol images (⌘ ⇧ ⌥ and others, drawn as small SVG images).
+ *
+ * These rules beat the generic `img { margin: 12px 0; display: inline; max-width: 75% }`
+ * rule in preview.css by class specificity. Without them the symbol images would inherit
+ * that vertical margin and display, which lifts them off the text baseline. They pin the
+ * box back to an inline image resting on the baseline, with no margin.
+ */
+img.kbd-symbol {
+    margin: 0;
+    max-width: none;
+    display: inline-block;
+    vertical-align: baseline;
+    background: transparent;
+}
+
+/* The glyph is drawn black; invert it to white on a dark page. */
+body.dark-mode img.kbd-symbol {
+    filter: invert(1);
+}
+
+/* Glowing Cat Highlight.js Styles - Light Mode */
+
+pre code.hljs {
+    display: block;
+    overflow-x: auto;
+    padding: 1em
+}
+code.hljs {
+    padding: 3px 5px
+}
+.hljs {
+    color: #24292e;
+    background: #fff
+}
+.hljs-doctag,
+.hljs-keyword,
+.hljs-meta .hljs-keyword,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_ {
+    color: #0050ff
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.class_.inherited__,
+.hljs-title.function_ {
+    color: #6f42c1
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-literal,
+.hljs-meta,
+.hljs-number,
+.hljs-operator,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-variable {
+    color: #005cc5
+}
+.hljs-meta .hljs-string,
+.hljs-regexp,
+.hljs-string {
+    color: #ff0000
+}
+.hljs-built_in,
+.hljs-symbol {
+    color: #00e5be
+}
+.hljs-code,
+.hljs-comment,
+.hljs-formula {
+    color: #6a737d
+}
+.hljs-name,
+.hljs-quote,
+.hljs-selector-pseudo,
+.hljs-selector-tag {
+    color: #22863a
+}
+.hljs-subst {
+    color: #24292e
+}
+.hljs-section {
+    color: #005cc5;
+    font-weight: 700
+}
+.hljs-bullet {
+    color: #0000ff
+}
+.hljs-emphasis {
+    color: #000000;
+    font-style: italic
+}
+.hljs-strong {
+    color: #000000;
+    font-weight: 700
+}
+.hljs-addition {
+    color: #22863a;
+    background-color: #f0fff4
+}
+.hljs-deletion {
+    color: #b31d28;
+    background-color: #ffeef0
+}
+
+.hljs-comment { color: #808080; }
+.hljs-keyword { color: #0000ff; }
+.hljs-function { color: #00b395; }
+.hljs-number { color: #ff9400; }
+.hljs-literal { color: #ff9400; }
+.hljs-meta { color: #bbbb00; }
+.hljs-operator { color: #a52a2a; }
+.hljs-params { color: #a52a2a; }
+.hljs-property { color: #000000; }
+.hljs-punctuation { color: #a52a2a; }
+.hljs-subst { color: #ff0000; }
+.hljs-symbol { color: #00dd00; }
+.hljs-title { color: #000000; }
+.hljs-title.class_ { color: #000000; }
+.hljs-title.function_ { color: #000000; }
+.hljs-type { color: #00dd00; }
+.hljs-variable.language_ { color: #00b395; }
+.hljs-variable.constant_ { color: #8000ff; }
+.hljs-variable { color: #8000ff; }
+.hljs-built_in { color: #00b395; }
+
+/* Lightbox overlay for images and Mermaid diagrams */
+.lightbox-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(240, 240, 240, 0.95);
+    z-index: 99999;
+    cursor: default;
+}
+@media (prefers-color-scheme: dark) {
+    .lightbox-overlay {
+        background: rgba(0, 0, 0, 0.9);
+    }
+}
+body.dark-mode .lightbox-overlay {
+    background: rgba(0, 0, 0, 0.9);
+}
+.lightbox-overlay.active {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.lightbox-toolbar {
+    position: fixed;
+    top: 10pt;
+    right: 10pt;
+    z-index: 100000;
+    display: flex;
+    gap: 8px;
+}
+.lightbox-toolbar button {
+    background: rgba(0,0,0,0.1);
+    border: 1px solid rgba(0,0,0,0.2);
+    color: #333;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+}
+.lightbox-toolbar button:hover {
+    background: rgba(0,0,0,0.2);
+}
+body.dark-mode .lightbox-toolbar button {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: #fff;
+}
+body.dark-mode .lightbox-toolbar button:hover {
+    background: rgba(255,255,255,0.3);
+}
+.lightbox-container {
+    overflow: auto;
+    width: calc(100vw - 20pt);
+    height: calc(100vh - 20pt);
+    margin: 10pt;
+    cursor: grab;
+}
+.lightbox-container.grabbing {
+    cursor: grabbing;
+}
+.lightbox-wrapper {
+    flex-shrink: 0;
+    min-width: min-content;
+    min-height: min-content;
+}
+.lightbox-wrapper img,
+.lightbox-wrapper svg {
+    display: block;
+    max-width: none;
+    max-height: none;
+}

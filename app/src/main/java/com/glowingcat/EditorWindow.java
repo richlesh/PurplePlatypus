@@ -3709,6 +3709,11 @@ public class EditorWindow {
         convertLinksBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         optionsPanel.add(convertLinksBox);
         optionsPanel.add(Box.createVerticalStrut(10));
+        JCheckBox builtinStyleBox = new JCheckBox(Messages.get("stylesheet.embedBuiltin"), true);
+        builtinStyleBox.setToolTipText(Messages.get("stylesheet.embedBuiltin.tooltip"));
+        builtinStyleBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        optionsPanel.add(builtinStyleBox);
+        optionsPanel.add(Box.createVerticalStrut(6));
         StylesheetChooser stylesheetChooser = new StylesheetChooser(preferences.getPreviewStylesheet());
         optionsPanel.add(stylesheetPanel(stylesheetChooser));
 
@@ -3719,30 +3724,30 @@ public class EditorWindow {
         optionsDialog.dispose();
         if (!Integer.valueOf(JOptionPane.OK_OPTION).equals(optionPane.getValue())) return;
         if (!stylesheetChooser.validatePath()) return;
-        final String stylesheet = stylesheetChooser.getPath();
+        final Preferences exportPrefs = withStyle(stylesheetChooser.getPath(), builtinStyleBox.isSelected());
         HtmlExportProcessor.Options options = new HtmlExportProcessor.Options(
                 embedBox.isSelected(), embedSvgBox.isSelected(), embedStylesBox.isSelected(),
                 mathMlBox.isSelected(), mermaidSvgBox.isSelected(), convertLinksBox.isSelected());
         // On macOS a native save panel opened while the options dialog's window is still
         // closing can dismiss itself at once (returning null). Give the window time to close.
-        javax.swing.Timer openSave = new javax.swing.Timer(250, ev -> exportHtmlToFile(options, stylesheet));
+        javax.swing.Timer openSave = new javax.swing.Timer(250, ev -> exportHtmlToFile(options, exportPrefs));
         openSave.setRepeats(false);
         openSave.start();
     }
 
-    private void exportHtmlToFile(HtmlExportProcessor.Options options, String stylesheet) {
+    private void exportHtmlToFile(HtmlExportProcessor.Options options, Preferences exportPrefs) {
         // Keep the accelerator de-duplication active while the Save dialog is up.
         acceleratorActionInProgress = true;
         try {
             frame.toFront();
-            exportHtmlSave(options, stylesheet);
+            exportHtmlSave(options, exportPrefs);
         } finally {
             acceleratorActionInProgress = false;
             lastAcceleratorActionTime = System.currentTimeMillis();
         }
     }
 
-    private void exportHtmlSave(HtmlExportProcessor.Options options, String stylesheet) {
+    private void exportHtmlSave(HtmlExportProcessor.Options options, Preferences exportPrefs) {
         FileDialog dialog = new FileDialog(frame, Messages.get("menu.file.export") + " HTML", FileDialog.SAVE);
         if (currentFile != null) {
             dialog.setDirectory(currentFile.getParent());
@@ -3763,7 +3768,6 @@ public class EditorWindow {
 
         final String markdown = editorPane.getText();
         final File source = currentFile;
-        final Preferences exportPrefs = withStylesheet(stylesheet);
 
         // Downloads and the Math/Mermaid conversion take a while, and the conversion uses a
         // JavaFX window that calls back into the event thread on macOS, so work off the EDT.
@@ -3806,31 +3810,44 @@ public class EditorWindow {
         return panel;
     }
 
-    /** The settings, with {@code stylesheet} (empty for none) as the stylesheet, for one export. */
-    private Preferences withStylesheet(String stylesheet) {
-        if (stylesheet.equals(preferences.getPreviewStylesheet())) return preferences;
+    /**
+     * The settings for one export: {@code stylesheet} (empty for none) as the user's stylesheet,
+     * and PurplePlatypus's own stylesheet included or left out. Returns the shared settings
+     * unchanged when nothing differs from what the preview shows.
+     */
+    private Preferences withStyle(String stylesheet, boolean embedBuiltin) {
+        if (stylesheet.equals(preferences.getPreviewStylesheet()) && embedBuiltin) return preferences;
         Preferences copy = preferences.copy();
         copy.setPreviewStylesheet(stylesheet);
+        copy.setBuiltinStyleOmitted(!embedBuiltin);
         return copy;
     }
 
     private void exportPdf() {
         // Ask for the stylesheet first, then for the file name.
+        JCheckBox builtinStyleBox = new JCheckBox(Messages.get("stylesheet.embedBuiltin"), true);
+        builtinStyleBox.setToolTipText(Messages.get("stylesheet.embedBuiltin.tooltip"));
+        builtinStyleBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         StylesheetChooser stylesheetChooser = new StylesheetChooser(preferences.getPreviewStylesheet());
-        JOptionPane optionPane = new JOptionPane(stylesheetPanel(stylesheetChooser), JOptionPane.PLAIN_MESSAGE,
+        JPanel pdfOptions = new JPanel();
+        pdfOptions.setLayout(new BoxLayout(pdfOptions, BoxLayout.Y_AXIS));
+        pdfOptions.add(builtinStyleBox);
+        pdfOptions.add(Box.createVerticalStrut(6));
+        pdfOptions.add(stylesheetPanel(stylesheetChooser));
+        JOptionPane optionPane = new JOptionPane(pdfOptions, JOptionPane.PLAIN_MESSAGE,
                 JOptionPane.OK_CANCEL_OPTION);
         JDialog optionsDialog = optionPane.createDialog(frame, Messages.get("menu.file.export") + " PDF");
         optionsDialog.setVisible(true);
         optionsDialog.dispose();
         if (!Integer.valueOf(JOptionPane.OK_OPTION).equals(optionPane.getValue())) return;
         if (!stylesheetChooser.validatePath()) return;
-        final String stylesheet = stylesheetChooser.getPath();
+        final Preferences exportPrefs = withStyle(stylesheetChooser.getPath(), builtinStyleBox.isSelected());
         // A native save panel opened while the options dialog is still closing can dismiss itself
         javax.swing.Timer openSave = new javax.swing.Timer(250, ev -> {
             acceleratorActionInProgress = true;
             try {
                 frame.toFront();
-                exportPdfSave(stylesheet);
+                exportPdfSave(exportPrefs);
             } finally {
                 acceleratorActionInProgress = false;
                 lastAcceleratorActionTime = System.currentTimeMillis();
@@ -3840,7 +3857,7 @@ public class EditorWindow {
         openSave.start();
     }
 
-    private void exportPdfSave(String stylesheet) {
+    private void exportPdfSave(Preferences exportPrefs) {
         FileDialog dialog = new FileDialog(frame, Messages.get("menu.file.export") + " PDF", FileDialog.SAVE);
         if (currentFile != null) {
             dialog.setDirectory(currentFile.getParent());
@@ -3858,9 +3875,9 @@ public class EditorWindow {
                 outFile = new File(outFile.getAbsolutePath() + ".pdf");
             }
             final File pdfFile = outFile;
-            if (!stylesheet.equals(preferences.getPreviewStylesheet())) {
-                // The preview doesn't show the chosen stylesheet, so render the page separately
-                exportPdfWithStylesheet(pdfFile, stylesheet);
+            if (exportPrefs != preferences) {
+                // The preview doesn't show the chosen styles, so render the page separately
+                exportPdfWithStyle(pdfFile, exportPrefs);
                 return;
             }
             javafx.application.Platform.runLater(() -> {
@@ -3889,10 +3906,9 @@ public class EditorWindow {
         }
     }
 
-    private void exportPdfWithStylesheet(File pdfFile, String stylesheet) {
+    private void exportPdfWithStyle(File pdfFile, Preferences exportPrefs) {
         final String markdown = editorPane.getText();
         final File source = currentFile;
-        final Preferences exportPrefs = withStylesheet(stylesheet);
         frame.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         new SwingWorker<Void, Void>() {
             @Override

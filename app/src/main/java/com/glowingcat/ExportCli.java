@@ -60,6 +60,8 @@ public final class ExportCli {
             HTML and PDF options:
               --css FILE          use your own stylesheet instead of the one set in Settings
                                   (--css= with no file uses only the built-in style)
+              --no-builtin-css    leave out all PurplePlatypus styles (your --css or Settings
+                                  stylesheet is still used)
               --light, --dark     theme (default: the app's setting)
 
             Other options:
@@ -72,7 +74,8 @@ public final class ExportCli {
 
     /** Parsed command line. */
     record Args(File input, File output, HtmlExportProcessor.Options options,
-                Boolean dark, boolean help, boolean version, List<String> htmlOptionsUsed, String css) {}
+                Boolean dark, boolean help, boolean version, List<String> htmlOptionsUsed, String css,
+                boolean noBuiltinCss) {}
 
     /** Thrown for a bad command line; the message is shown with a pointer to --help. */
     static final class UsageException extends Exception {
@@ -89,6 +92,7 @@ public final class ExportCli {
                 mermaidSvg = false, convertLinks = false, help = false, version = false;
         Boolean dark = null;
         String css = null;
+        boolean noBuiltinCss = false;
         List<String> htmlOptions = new ArrayList<>();
 
         for (int i = 0; i < argv.length; i++) {
@@ -138,6 +142,7 @@ public final class ExportCli {
                     }
                     css = value;
                 }
+                case "no-builtin-css" -> noBuiltinCss = true;
                 case "dark" -> dark = Boolean.TRUE;
                 case "light" -> dark = Boolean.FALSE;
                 case "h", "help" -> help = true;
@@ -158,7 +163,7 @@ public final class ExportCli {
         }
         return new Args(input, output,
                 new HtmlExportProcessor.Options(embedImages, embedSvg, embedStyles, mathMl, mermaidSvg, convertLinks),
-                dark, help, version, htmlOptions, css);
+                dark, help, version, htmlOptions, css, noBuiltinCss);
     }
 
     /** Held so the logger (and its level) isn't garbage collected. */
@@ -216,8 +221,9 @@ public final class ExportCli {
                     + format.name().toLowerCase() + " output: " + String.join(" ", args.htmlOptionsUsed()));
         }
 
-        if (args.css() != null && format != DocumentExporter.Format.HTML && format != DocumentExporter.Format.PDF) {
-            err.println("purpleplatypus-export: warning: ignoring --css for "
+        if ((args.css() != null || args.noBuiltinCss())
+                && format != DocumentExporter.Format.HTML && format != DocumentExporter.Format.PDF) {
+            err.println("purpleplatypus-export: warning: ignoring --css and --no-builtin-css for "
                     + format.name().toLowerCase() + " output");
         }
 
@@ -225,6 +231,7 @@ public final class ExportCli {
             String markdown = Files.readString(source.toPath(), StandardCharsets.UTF_8);
             Preferences prefs = Preferences.load();
             if (args.dark() != null) prefs.setDarkMode(args.dark());
+            prefs.setBuiltinStyleOmitted(args.noBuiltinCss());
             if (args.css() != null) {
                 if (!args.css().isEmpty() && !UserStylesheet.isUsable(args.css())) {
                     err.println("purpleplatypus-export: stylesheet not found: " + args.css());

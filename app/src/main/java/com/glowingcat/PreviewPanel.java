@@ -577,22 +577,27 @@ public class PreviewPanel extends JPanel {
         sb.append("<!DOCTYPE html><html><head>");
         sb.append("<title>").append(title).append("</title>");
         sb.append("<meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">");
-        sb.append(baseTag).append("<style>");
-        sb.append("body { font-family: '").append(fontFamily).append("', sans-serif; font-size: ").append(fontSize).append("pt; }");
-        sb.append("code, pre { font-family: '").append(codeFontFamily).append("', monospace; font-size: ").append(codeFontSize).append("pt; }");
-        sb.append("::selection { background: ").append(selColor).append("; }");
-        sb.append("</style>");
-        sb.append("<style>").append(loadPreviewCss(dark)).append("</style>");
-        // Emoji image styles
-        sb.append("<style>").append(com.glowingcat.aichat.EmojiReplacer.emojiCss()).append("</style>");
+        sb.append(baseTag);
+        // An export can leave out every PurplePlatypus style, so that only the user's own
+        // stylesheet (added last, below) applies
+        final boolean ownStyles = preferences == null || !preferences.isBuiltinStyleOmitted();
+        if (ownStyles) {
+            sb.append("<style>").append(baseCss(fontFamily, fontSize, codeFontFamily, codeFontSize, selColor))
+                    .append("</style>");
+            sb.append("<style>").append(loadPreviewCss(dark)).append("</style>");
+            // Emoji image styles
+            sb.append("<style>").append(com.glowingcat.aichat.EmojiReplacer.emojiCss()).append("</style>");
+        }
         // Emoji image fallback handler (Twemoji -> GitHub) used by onerror="emojiFallback(this)"
         sb.append("<script>").append(com.glowingcat.aichat.EmojiReplacer.emojiFallbackScript()).append("</script>");
-        // Keyboard symbol image styles (dark-mode inversion)
-        sb.append("<style>").append(com.glowingcat.aichat.SymbolReplacer.symbolCss()).append("</style>");
+        if (ownStyles) {
+            // Keyboard symbol image styles (dark-mode inversion)
+            sb.append("<style>").append(com.glowingcat.aichat.SymbolReplacer.symbolCss()).append("</style>");
+        }
 
         if (needsHighlightJs) {
             if (forExport) {
-                sb.append("<style>").append(WebResources.highlightCss(dark)).append("</style>");
+                if (ownStyles) sb.append("<style>").append(WebResources.highlightCss(dark)).append("</style>");
                 sb.append("<script>").append(WebResources.highlightJs()).append("</script>");
                 if (!offline) {
                     sb.append("<script src=\"https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11/build/highlight.min.js\"></script>");
@@ -600,7 +605,7 @@ public class PreviewPanel extends JPanel {
                     sb.append("<script>").append(WebResources.highlightExtraLanguagesJs()).append("</script>");
                 }
             } else {
-                sb.append("<style>").append(WebResources.highlightCss(dark)).append("</style>");
+                if (ownStyles) sb.append("<style>").append(WebResources.highlightCss(dark)).append("</style>");
                 sb.append("<script>").append(WebResources.highlightJs()).append("</script>");
             }
         }
@@ -671,7 +676,8 @@ public class PreviewPanel extends JPanel {
         }
 
         // Lightbox for images and Mermaid diagrams (right-click to enlarge)
-        if (needsLightbox) {
+        // (it is built from its own styles, so it is left out together with them)
+        if (needsLightbox && ownStyles) {
             sb.append("<style>").append(WebResources.lightboxCss()).append("</style>");
             sb.append("<script>").append(WebResources.lightboxJs()).append("</script>");
         }
@@ -1096,6 +1102,29 @@ public class PreviewPanel extends JPanel {
         } catch (IllegalStateException ex) {
             // Clipboard temporarily unavailable — ignore
         }
+    }
+
+    private static final String BASE_CSS = loadTextResource("/base.css");
+    private static final java.util.regex.Pattern CSS_COLOR = java.util.regex.Pattern.compile("#[0-9a-fA-F]{3,8}");
+
+    /**
+     * The text of {@code base.css} with the font and selection settings filled in. Font names
+     * lose any character that could end the CSS string or the style element.
+     */
+    static String baseCss(String fontFamily, int fontSize, String codeFontFamily, int codeFontSize,
+                          String selectionColor) {
+        String selection = selectionColor != null && CSS_COLOR.matcher(selectionColor).matches()
+                ? selectionColor : "#B482FF";
+        return BASE_CSS
+                .replace("${fontFamily}", cssFontName(fontFamily))
+                .replace("${fontSize}", String.valueOf(fontSize))
+                .replace("${codeFontFamily}", cssFontName(codeFontFamily))
+                .replace("${codeFontSize}", String.valueOf(codeFontSize))
+                .replace("${selectionColor}", selection);
+    }
+
+    private static String cssFontName(String name) {
+        return name == null ? "" : name.replaceAll("[\\\\'\"<>\\r\\n;{}]", "");
     }
 
     private static String loadPreviewCss(boolean dark) {

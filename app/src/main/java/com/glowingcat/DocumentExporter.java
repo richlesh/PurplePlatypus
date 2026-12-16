@@ -101,6 +101,10 @@ final class DocumentExporter {
                 converted = false;
             }
         }
+        if (prefs != null && prefs.isBuiltinStyleOmitted()) {
+            // Without PurplePlatypus's styles, also drop the default sizing style on embedded SVGs
+            body = body.replace(" style=\"" + HtmlExportProcessor.DEFAULT_SVG_STYLE + "\"", "");
+        }
         String page = PreviewPanel.getStyledHtml(body, sourceFile, prefs, true, markdown,
                 options.mathMl() && converted, options.selfContained() && converted);
         return new HtmlResult(page, converted);

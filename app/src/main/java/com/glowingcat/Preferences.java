@@ -259,10 +259,21 @@ public class Preferences {
     public String getPreviewStylesheet() { return previewStylesheet == null ? "" : previewStylesheet; }
     public void setPreviewStylesheet(String path) { this.previewStylesheet = path == null ? "" : path.trim(); }
 
+    /**
+     * True while an export leaves out PurplePlatypus's own stylesheet (preview.css or
+     * preview_dark.css). Set only on the copy made for one export and never saved, so the
+     * preview always uses it.
+     */
+    private transient boolean builtinStyleOmitted = false;
+    public boolean isBuiltinStyleOmitted() { return builtinStyleOmitted; }
+    public void setBuiltinStyleOmitted(boolean omitted) { this.builtinStyleOmitted = omitted; }
+
     /** An independent copy, for exports that change a setting (such as the stylesheet) for one run. */
     public Preferences copy() {
         com.google.gson.Gson gson = new com.google.gson.Gson();
-        return gson.fromJson(gson.toJson(this), Preferences.class);
+        Preferences copy = gson.fromJson(gson.toJson(this), Preferences.class);
+        copy.builtinStyleOmitted = this.builtinStyleOmitted;
+        return copy;
     }
     public boolean isOutlineVisible() { return outlineVisible; }
     public void setOutlineVisible(boolean outlineVisible) { this.outlineVisible = outlineVisible; }
