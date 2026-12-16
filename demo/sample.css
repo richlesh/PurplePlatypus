@@ -1,0 +1,257 @@
+/* Sample Styles */
+
+body {
+    padding: 10px;
+    padding-right: 18px;
+    line-height: 1.2;
+    overflow-x: hidden;
+    direction: auto;
+	font-family: Aptos, Calibri, "DejaVu Sans", "Helvetica", sans-serif;
+}
+
+p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th {
+    unicode-bidi: plaintext;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    color: #00f;
+    font-weight: bold;
+    margin: 0.5em 0;
+    line-height: 1.1;
+}
+
+h1 {
+    font-size: 2em;
+}
+
+h2 {
+    font-size: 1.8em;
+}
+
+h3 {
+    font-size: 1.6em;
+}
+
+h4 {
+    font-size: 1.4em;
+}
+
+h5 {
+    font-size: 1.2em;
+}
+
+h6 {
+    font-size: 1em;
+}
+
+code {
+    color: #00F;
+    background: #ddd;
+    padding: 2px 6px;
+    border-radius: 3px;
+}
+
+pre {
+    color: #0f0;
+    background: #aaa;
+    padding: 10px;
+    border-radius: 5px;
+    overflow-x: auto;
+    line-height: 1.2;
+}
+
+pre code {
+    background: none;
+    padding: 0;
+    border-radius: 0;
+}
+
+pre code.hljs {
+    background: inherit;
+    padding: 0;
+}
+
+blockquote {
+    border-left: 4px solid #f00;
+    margin-left: 0;
+    padding-left: 16px;
+    color: #f00;
+}
+
+table {
+    color: #bbf;
+    border-collapse: collapse;
+    margin: 12px auto;
+    display: table;
+    width: 80%;
+    max-width: 100%;
+    overflow-x: auto;
+    table-layout: auto;
+}
+
+th, td {
+    border: 1px solid #00f;
+    padding: 6px 12px;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+}
+
+td[align=left], th[align=left] { text-align: left; }
+td[align=center], th[align=center] { text-align: center; }
+td[align=right], th[align=right] { text-align: right; }
+
+th {
+    color: #ffffff;
+    background-color: #00f;
+    font-weight: bold;
+}
+
+tr:nth-child(even) {
+    background-color: #fdd;
+}
+
+tr:nth-child(odd) {
+    background-color: #dfd;
+}
+
+img {
+    max-width: 75%;
+    display: inline;
+    margin: 12px 0;
+}
+
+img[width],
+img[style*="width"] {
+    max-width: none;
+}
+
+figure {
+    margin: 1em 0;
+    padding: 0;
+    text-align: center;
+}
+
+figure img,
+figure svg {
+    display: inline;
+    vertical-align: bottom;
+    margin: 0;
+    padding: 0;
+}
+
+.pp-caption {
+    display: block;
+}
+
+/* Two or more images side by side in one paragraph: a row of figures */
+.figure-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 1em 1.5%;
+    margin: 1em 0;
+}
+
+.figure-row figure {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+}
+
+.figure-row figure img,
+.figure-row figure svg {
+    max-width: 100%;
+}
+
+/* A percentage width is set on the figure, so the image fills it */
+.figure-row figure[style] img,
+.figure-row figure[style] svg {
+    width: 100%;
+    height: auto;
+}
+
+figcaption, .pp-caption {
+    font-style: italic;
+    color: #666666;
+    font-size: 0.9em;
+}
+
+a {
+    color: #f00;
+}
+
+li {
+    margin: 0;
+    padding: 0;
+}
+
+li p {
+    margin: 0;
+    display: inline;
+}
+
+ul, ol {
+    padding-left: 24px;
+}
+
+input[type=checkbox] {
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+li:has(> input[type=checkbox]) {
+    list-style-type: none;
+}
+
+mjx-container {
+    overflow: visible !important;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+mjx-container[display=true] {
+    display: block;
+    text-align: center;
+    margin: 1em 0 !important;
+}
+
+mjx-container svg {
+    overflow: visible;
+}
+
+@media print {
+    a[href^="http"]:not(.url-link)::after {
+        content: " (" attr(href) ")";
+        font-size: 0.85em;
+        word-break: break-all;
+    }
+}
+
+/* GitHub-style alerts / callouts (> [!NOTE] etc.) */
+.callout {
+    border-left: 4px solid #888;
+    padding: 8px 16px;
+    margin: 16px 0;
+    border-radius: 4px;
+}
+.callout > p {
+    margin: 4px 0;
+}
+.callout-title {
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+}
+.callout-note        { border-left-color: #0969da; }
+.callout-note .callout-title        { color: #0969da; }
+.callout-tip         { border-left-color: #1a7f37; }
+.callout-tip .callout-title         { color: #1a7f37; }
+.callout-important   { border-left-color: #8250df; }
+.callout-important .callout-title   { color: #8250df; }
+.callout-warning     { border-left-color: #9a6700; }
+.callout-warning .callout-title     { color: #9a6700; }
+.callout-caution     { border-left-color: #cf222e; }
+.callout-caution .callout-title     { color: #cf222e; }
+
