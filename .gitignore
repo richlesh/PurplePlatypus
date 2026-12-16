@@ -32,3 +32,5 @@ Thumbs.db
 generate_license_key.py
 stress_*.md
 app/src/main/java/com/glowingcat/License.java
+# Generated HTML export of the User Guide
+/UserGuide.html
