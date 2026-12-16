@@ -671,6 +671,17 @@ public class EditorWindow {
         editMenu.add(validateLinksItem);
 
         editMenu.addSeparator();
+        JMenuItem foldAllItem = new JMenuItem(Messages.get("menu.edit.foldAll"));
+        foldAllItem.addActionListener(e -> editorPanel.setAllFolded(true));
+        editMenu.add(foldAllItem);
+        JMenuItem unfoldAllItem = new JMenuItem(Messages.get("menu.edit.unfoldAll"));
+        unfoldAllItem.addActionListener(e -> editorPanel.setAllFolded(false));
+        editMenu.add(unfoldAllItem);
+        JMenuItem toggleFoldItem = new JMenuItem(Messages.get("menu.edit.toggleFold"));
+        toggleFoldItem.addActionListener(e -> editorPanel.toggleFoldAtCaret());
+        editMenu.add(toggleFoldItem);
+
+        editMenu.addSeparator();
         JMenuItem countItem = new JMenuItem(Messages.get("menu.edit.count"));
         countItem.addActionListener(e -> showCountDialog());
         editMenu.add(countItem);

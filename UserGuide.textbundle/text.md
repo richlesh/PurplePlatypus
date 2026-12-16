@@ -190,6 +190,24 @@ Right-click selected text in the editor for two more commands:
 - **Copy as HTML** — Copies the selection rendered as HTML
 - **Copy Text Only** — Copies the selection with the Markdown formatting removed
 
+### Folding Sections
+
+Each heading can fold the section below it, so you can collapse a long document to its headings. Click the arrow in the gutter next to a heading (between the line numbers and the text) to fold or unfold its section. Folding a section also hides its subsections.
+
+The Edit menu has three commands:
+
+- **Fold All Sections** — Collapses every section
+- **Unfold All Sections** — Opens them all
+- **Fold/Unfold Section at Caret** — Toggles the innermost section that contains the caret
+
+Details:
+
+- A folded section hides everything from the line below its heading up to the last non-blank line before the next heading of the same or a higher level. The blank lines before that next heading stay visible.
+- If the caret is in a section when you fold it, it moves to the heading line.
+- Opening the outline, Go to Line, or a search that finds text inside a folded section unfolds it.
+- Headings inside fenced code blocks and YAML front matter don't fold. Fold state is kept while you edit; it is not saved with the document.
+- Line numbers skip the hidden lines, and folding doesn't change the file or the preview.
+
 ### Line Ending Conversion
 
 Use Edit menu -> Convert to Windows/Unix Line Endings to switch between `\r\n` and `\n` formats. The menu item label changes depending on the current format.

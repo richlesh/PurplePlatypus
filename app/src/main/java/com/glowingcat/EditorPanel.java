@@ -44,6 +44,10 @@ public class EditorPanel extends JPanel {
     public EditorPanel(Preferences preferences) {
         super(new BorderLayout());
 
+        // Headings fold the section below them
+        org.fife.ui.rsyntaxtextarea.folding.FoldParserManager.get()
+                .addFoldParserMapping(SyntaxConstants.SYNTAX_STYLE_MARKDOWN, new MarkdownFoldParser());
+
         textArea = new RSyntaxTextArea() {
             // Every paste path (Cmd+V, Edit menu, context menu) ends in paste()
             @Override
@@ -67,7 +71,7 @@ public class EditorPanel extends JPanel {
         textArea.setLineWrap(true);
         textArea.setWrapStyleWord(true);
         textArea.setDragEnabled(false);
-        textArea.setCodeFoldingEnabled(false);
+        textArea.setCodeFoldingEnabled(true);
         textArea.setAntiAliasingEnabled(true);
         textArea.setTokenPainterFactory(new CustomTokenPainterFactory());
         textArea.setSelectionColor(preferences.getSelectionColorObj());
@@ -77,6 +81,15 @@ public class EditorPanel extends JPanel {
 
         scrollPane = new RTextScrollPane(textArea);
         scrollPane.setLineNumbersEnabled(true);
+        scrollPane.setFoldIndicatorEnabled(true);
+        // A caret that lands in a folded section (a search hit, Go to Line, the outline) opens it
+        textArea.addCaretListener(e -> {
+            var folds = textArea.getFoldManager();
+            if (!folds.isCodeFoldingSupportedAndEnabled()) return;
+            int dot = e.getDot();
+            int line = textArea.getDocument().getDefaultRootElement().getElementIndex(dot);
+            if (folds.isLineHidden(line)) folds.ensureOffsetNotInClosedFold(dot);
+        });
         scrollPane.setBorder(BorderFactory.createTitledBorder(Messages.get("editor.borderTitle")));
 
         add(scrollPane, BorderLayout.CENTER);
@@ -90,6 +103,25 @@ public class EditorPanel extends JPanel {
     /** Returns the scroll pane wrapping the text area. */
     public RTextScrollPane getScrollPane() {
         return scrollPane;
+    }
+
+    /** Folds every section, or opens them all. */
+    public void setAllFolded(boolean folded) {
+        invokeFoldAction(folded
+                ? org.fife.ui.rsyntaxtextarea.RSyntaxTextAreaEditorKit.rstaCollapseAllFoldsAction
+                : org.fife.ui.rsyntaxtextarea.RSyntaxTextAreaEditorKit.rstaExpandAllFoldsAction);
+    }
+
+    /** Folds or opens the innermost section around the caret. */
+    public void toggleFoldAtCaret() {
+        invokeFoldAction(org.fife.ui.rsyntaxtextarea.RSyntaxTextAreaEditorKit.rstaToggleCurrentFoldAction);
+    }
+
+    private void invokeFoldAction(String name) {
+        javax.swing.Action action = textArea.getActionMap().get(name);
+        if (action != null) {
+            action.actionPerformed(new java.awt.event.ActionEvent(textArea, java.awt.event.ActionEvent.ACTION_PERFORMED, name));
+        }
     }
 
     /** Applies font and editor preferences. */
