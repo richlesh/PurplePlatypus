@@ -1,3 +1,5 @@
+#Table Demo
+
 ## Solar System Planet Statistics
 
 | Planet  | Type        | Diameter<br>(km) | Mass<br>(Earths) | Moons | Orbital Period<br>(days) | Distance from<br>Sun (AU) |

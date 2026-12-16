@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  File types that PurplePlatypus adds to the desktop (installed to /usr/share/mime/packages).
+  Markdown itself (text/markdown) is already defined by shared-mime-info, so it isn't repeated
+  here. The icons for these types are installed as application-x-textbundle.png and
+  application-x-textpack.png in the hicolor theme.
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-textbundle">
+    <comment>TextBundle document</comment>
+    <glob pattern="*.textbundle"/>
+  </mime-type>
+  <mime-type type="application/x-textpack">
+    <comment>TextPack document</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.textpack"/>
+  </mime-type>
+</mime-info>

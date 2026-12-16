@@ -322,8 +322,17 @@ jobs:
                 mkdir -p "$TMPDIR/usr/share/pixmaps"
                 cp ${{ matrix.icon }} "$TMPDIR/usr/share/pixmaps/purpleplatypus.png"
 
+                # Register the TextBundle/TextPack file types and install the document icons
+                # (the jpackage app-image only leaves them under /opt/purpleplatypus/lib)
+                bash packaging/linux/install-mime-files.sh "$TMPDIR" \
+                  packaging/linux/text-markdown-256.png "${{ matrix.textbundle_icon }}"
+
                 # Add postinst script to copy demo folder to user Desktop and update icon cache
                 printf '%s\n' '#!/bin/bash' \
+                  '# Register file types' \
+                  'if command -v update-mime-database &>/dev/null; then' \
+                  '  update-mime-database /usr/share/mime 2>/dev/null || true' \
+                  'fi' \
                   '# Update icon cache' \
                   'if command -v gtk-update-icon-cache &>/dev/null; then' \
                   '  gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true' \
@@ -395,6 +404,10 @@ jobs:
                 mkdir -p ./usr/share/pixmaps
                 cp "$GITHUB_WORKSPACE/${{ matrix.icon }}" ./usr/share/pixmaps/purpleplatypus.png
 
+                # Register the TextBundle/TextPack file types and install the document icons
+                bash "$GITHUB_WORKSPACE/packaging/linux/install-mime-files.sh" "$RPMTMP" \
+                  "$GITHUB_WORKSPACE/packaging/linux/text-markdown-256.png" "$GITHUB_WORKSPACE/${{ matrix.textbundle_icon }}"
+
                 # Build file list for the RPM (quote paths to handle spaces)
                 find . -type f -o -type l | sed 's|^\./|/|; s|.*|"&"|' | sort > /tmp/rpm-filelist.txt
                 find . -type d | grep -v '^\.$' | sed 's|^\./|/|; s|.*|%dir "&"|' | sort >> /tmp/rpm-filelist.txt
@@ -419,6 +432,9 @@ jobs:
                   "A lightweight desktop Markdown editor with live preview" \
                   "" \
                   "%post" \
+                  "if command -v update-mime-database >/dev/null 2>&1; then" \
+                  "  update-mime-database /usr/share/mime 2>/dev/null || true" \
+                  "fi" \
                   "if command -v gtk-update-icon-cache >/dev/null 2>&1; then" \
                   "  gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true" \
                   "fi" \
