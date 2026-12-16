@@ -461,6 +461,23 @@ These commands convert the selected lines (or the current line) into the specifi
 | Unordered List | ⇧⌘U / Ctrl+Shift+U |
 | Task List | ⇧⌘T / Ctrl+Shift+T |
 
+#### Continuing Lists
+
+Press Return at the end of a list item to start the next one:
+
+| You type Return after | The next line starts with |
+|-----------------------|---------------------------|
+| `- item`, `* item`, `+ item` | the same marker |
+| `1. item` or `1) item` | the next number |
+| `- [ ] task` or `- [x] task` | `- [ ] ` (a new, unchecked task) |
+
+- A nested item keeps its indent.
+- Return in the middle of an item splits it: the text after the caret moves to the new item.
+- When you insert an item in the middle of an ordered list, the numbers of the items after it go up by one. A list that uses the same number for every item (`1. 1. 1.`) keeps that style.
+- Return on an empty item (just the marker) removes the marker and ends the list.
+- Return inside a fenced code block, with text selected, or with the caret before the marker is a plain line break.
+- One Undo reverses the new item together with any renumbering.
+
 ### Links, Images, and Tables
 
 Each command opens a dialog for entering the details of the item. If the cursor is on an existing link or image, the dialog opens with its details so you can edit it.

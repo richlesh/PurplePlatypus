@@ -117,7 +117,7 @@ final class WikiLinkExpander {
     }
 
     /** True if the line starting at {@code lineStart} is inside a fenced code block. */
-    private static boolean insideFence(String text, int lineStart) {
+    static boolean insideFence(String text, int lineStart) {
         String fence = null;
         for (String l : text.substring(0, lineStart).split("\n", -1)) {
             Matcher m = FENCE.matcher(l);
@@ -202,7 +202,7 @@ final class WikiLinkExpander {
     }
 
     /** Replaces {@code [start, end)} with {@code text}, recorded as one edit in {@code undoManager}. */
-    private static void replaceAsOneEdit(JTextComponent editor, UndoManager undoManager,
+    static void replaceAsOneEdit(JTextComponent editor, UndoManager undoManager,
                                          int start, int end, String text) {
         Document doc = editor.getDocument();
         // Collect the remove + insert into one edit so a single Undo restores the original

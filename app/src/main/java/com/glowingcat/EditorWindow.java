@@ -1698,6 +1698,8 @@ public class EditorWindow {
         editorPane.getDocument().addUndoableEditListener(undoManager);
         // Pasting an image (a screenshot) saves it next to the document and inserts a link
         editorPanel.setPasteInterceptor(() -> pasteImageFromClipboard() || pasteRichTextFromClipboard());
+        // Return in a list item starts the next item; Return on an empty item ends the list
+        ListContinuation.install(editorPane, undoManager);
         // <<Title>> becomes a Wikipedia link as soon as the closing >> is typed
         WikiLinkExpander.install(editorPane, undoManager);
         editorPane.getDocument().addDocumentListener(new DocumentListener() {
