@@ -5694,10 +5694,13 @@ public class EditorWindow {
     }
 
     /**
-     * Sends the current selection (or the whole document) to the AI assistant
-     * with a request to improve the writing. Reveals the AI panel and reuses the
-     * existing chat/diff-apply pipeline, so the suggested rewrite arrives with the
-     * normal Allow/Reject change buttons.
+     * Sends the current selection, or the whole document if nothing is selected, to the AI
+     * assistant with a request to improve the writing. Reveals the AI panel and reuses the
+     * existing chat/diff-apply pipeline, so the suggested rewrite arrives with the normal
+     * Allow/Reject change buttons.
+     * <p>
+     * With a selection, only the selected text is sent, never the rest of the document: the
+     * AI is given the selection as "the document", and what it returns replaces the selection.
      */
     private void improveWriting() {
         if (aiChatPanel == null) return;
@@ -5710,17 +5713,15 @@ public class EditorWindow {
 
         int selStart = editorPane.getSelectionStart();
         int selEnd = editorPane.getSelectionEnd();
-        boolean hasSel = selStart != selEnd;
-
-        String prompt;
-        if (hasSel) {
-            String selected = editorPane.getSelectedText();
-            prompt = Messages.get("ai.improveWriting.selection", selected);
+        if (selStart == selEnd) {
+            aiChatPanel.submitPrompt(Messages.get("ai.improveWriting.document"));
         } else {
-            prompt = Messages.get("ai.improveWriting.document");
+            aiChatPanel.submitPrompt(Messages.get("ai.improveWriting.selection"),
+                    new SelectionScope(editorPane, currentFile != null ? currentFile.getAbsolutePath() : null,
+                            editorPane.getSelectedText(), selStart,
+                            () -> JOptionPane.showMessageDialog(frame, Messages.get("ai.improveWriting.changed"),
+                                    Messages.get("menu.edit.improveWriting"), JOptionPane.WARNING_MESSAGE)));
         }
-
-        aiChatPanel.submitPrompt(prompt);
     }
 
     public void showPreferencesDialog() {        PreferencesDialog dialog = new PreferencesDialog(frame, preferences);

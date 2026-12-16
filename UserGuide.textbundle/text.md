@@ -6,7 +6,7 @@
 
 # PurplePlatypus User Guide
 
-**Version 1.22.1**
+**Version 1.22.2**
 
 PurplePlatypus is a lightweight desktop Markdown editor with a live preview pane, an AI writing assistant, and live spell checking. It runs on macOS, Windows, and Linux.
 
@@ -305,7 +305,7 @@ Edit menu -> Count... shows the number of lines, words, code points, and bytes i
 
 ### Improve Writing (AI)
 
-Edit menu -> Improve Writing (AI) (⌥⌘I / Ctrl+Alt+I) sends the selected text, or the whole document, to the AI assistant to fix grammar, spelling, clarity, and flow while keeping its meaning and Markdown structure. The result comes back as a reviewable change in the AI chat panel; see [Document Changes](#document-changes).
+Edit menu -> Improve Writing (AI) (⌥⌘I / Ctrl+Alt+I) sends the selected text, or the whole document if nothing is selected, to the AI assistant to fix grammar, spelling, clarity, and flow while keeping its meaning and Markdown structure. With a selection, the AI is sent only that text, never the rest of the document, and only the selection is replaced. The result comes back as a reviewable change in the AI chat panel; see [Document Changes](#document-changes).
 
 ### HTML Encode
 
