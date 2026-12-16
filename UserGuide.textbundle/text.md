@@ -6,7 +6,7 @@
 
 # PurplePlatypus User Guide
 
-**Version 1.20.0**
+**Version 1.21.0**
 
 PurplePlatypus is a lightweight desktop Markdown editor with a live preview pane, an AI writing assistant, and live spell checking. It runs on macOS, Windows, and Linux.
 
@@ -189,23 +189,39 @@ Lines that don't match the pattern are kept after the sorted lines.
 
 ### Convert Pandoc Table
 
-Converts Pandoc grid-style tables to standard GFM (GitHub Flavored Markdown) pipe-style tables. Cell text that wraps across several lines is joined so each row becomes one line, and `:` column alignment is kept. If text is selected, only tables within the selection are converted; otherwise the entire document is processed.
+Converts Pandoc grid-style tables to standard GFM (GitHub Flavored Markdown) pipe-style tables. Cell text that wraps across several lines is joined so each row becomes one line, and `:` column alignment is kept. If text is selected, only tables within the selection are converted; otherwise the entire document is processed. Shortcut: ⌥⌘P / Ctrl+Alt+P.
 
 When the selection or document contains a table drawn with Unicode box-drawing characters (`┌─┬─┐ │ ├─┼─┤`), the menu item becomes **Convert Box Drawing Table** and converts that table the same way.
 
+### Convert to Wikipedia Link
+
+Turns the selected text into a link to its English Wikipedia article. Selecting `Forrest Gump` and choosing Edit -> Convert to Wikipedia Link (⌥⌘W / Ctrl+Alt+W) gives:
+
+```markdown
+[Forrest Gump](https://en.wikipedia.org/wiki/Forrest_Gump)
+```
+
+You can also type the title between double angle brackets. As soon as you type the closing `>>`, the editor replaces `<<Forrest Gump>>` with the same link.
+
+- Spaces become underscores, as in Wikipedia's own URLs. `<<Unix#History>>` links to the History section of the article.
+- Parentheses are kept when they are balanced (`<<Mercury (planet)>>`); `?`, `%`, `"`, and unbalanced parentheses are percent-encoded so the link isn't broken.
+- The title isn't looked up, so check the spelling.
+- Nothing is converted inside code blocks or inline code, after a backslash (`\<<Unix>>`), when the title starts or ends with a space (`a << b >> c`), or when it is longer than 100 characters or spans more than one line. The menu item is disabled for such selections.
+- A single Undo (⌘Z / Ctrl+Z) restores the original text.
+
 ### Create Table of Contents
 
-Edit menu -> Create Table of Contents... inserts a localized **Table of Contents** section with links to the document's headings, or updates the existing one. Choose the deepest heading level to include (H2 through H6). Deeper headings become nested lists.
+Edit menu -> Create Table of Contents... (⌥⌘C / Ctrl+Alt+C) inserts a localized **Table of Contents** section with links to the document's headings, or updates the existing one. Choose the deepest heading level to include (H2 through H6). Deeper headings become nested lists.
 
 Numbered headings such as `## 1. Title`, `### 1.2 Title`, and `#### 1.2.1 Title` are renumbered to match their order in the document. Numbered H2 headings become an ordered list, deeper levels show their full number (`- 1.2 [Title](#12-title)`), and links to a renumbered heading are updated to its new anchor. A number without a dot (`## 2026 Plans`) is treated as part of the title.
 
 ### Format Table
 
-Auto-formats the GFM pipe-style table at the cursor position, padding columns to uniform width while respecting header alignment markers (`:---`, `:---:`, `---:`).
+Auto-formats the GFM pipe-style table at the cursor position, padding columns to uniform width while respecting header alignment markers (`:---`, `:---:`, `---:`). Shortcut: ⌥⌘T / Ctrl+Alt+T.
 
 ### Validate Links
 
-Edit menu -> Validate Links... checks every link in the document and lists the ones that don't work:
+Edit menu -> Validate Links... (⌥⌘L / Ctrl+Alt+L) checks every link in the document and lists the ones that don't work:
 
 - Links to headings (`#anchor`) with no matching heading
 - Links to local files that don't exist, including `other.md#heading` links whose heading is missing, and file names whose upper/lower case doesn't match
@@ -737,13 +753,13 @@ Export your Markdown to various formats:
 
 | Format | Shortcut | Description |
 |--------|----------|-------------|
-| HTML | ⌥⌘L / Ctrl+Alt+L | Fully styled HTML with CSS; see [HTML Export Options](#html-export-options) |
-| PDF | ⌥⌘P / Ctrl+Alt+P | Print-quality PDF (URLs shown in parentheses) |
-| TextBundle | ⌥⌘B / Ctrl+Alt+B | .textbundle package with images in assets/ |
-| TextPack | ⌥⌘Z / Ctrl+Alt+Z | Compressed .textpack (zipped TextBundle) |
-| RTF | ⌥⌘R / Ctrl+Alt+R | Rich Text with headings, bold, italic, lists |
-| Word Document | ⌥⌘W / Ctrl+Alt+W | .docx; see [Word Export](#word-export) |
-| Plain Text | ⌥⌘T / Ctrl+Alt+T | Formatting stripped |
+| HTML | ⇧⌥⌘L / Ctrl+Alt+Shift+L | Fully styled HTML with CSS; see [HTML Export Options](#html-export-options) |
+| PDF | ⇧⌥⌘P / Ctrl+Alt+Shift+P | Print-quality PDF (URLs shown in parentheses) |
+| TextBundle | ⇧⌥⌘B / Ctrl+Alt+Shift+B | .textbundle package with images in assets/ |
+| TextPack | ⇧⌥⌘Z / Ctrl+Alt+Shift+Z | Compressed .textpack (zipped TextBundle) |
+| RTF | ⇧⌥⌘R / Ctrl+Alt+Shift+R | Rich Text with headings, bold, italic, lists |
+| Word Document | ⇧⌥⌘W / Ctrl+Alt+Shift+W | .docx; see [Word Export](#word-export) |
+| Plain Text | ⇧⌥⌘T / Ctrl+Alt+Shift+T | Formatting stripped |
 
 ### HTML Export Options
 
@@ -945,6 +961,11 @@ PurplePlatypus automatically saves and restores:
 | Copy | ⌘C | Ctrl+C |
 | Paste | ⌘V | Ctrl+V |
 | Improve Writing (AI) | ⌥⌘I | Ctrl+Alt+I |
+| Convert Pandoc Table | ⌥⌘P | Ctrl+Alt+P |
+| Convert to Wikipedia Link | ⌥⌘W | Ctrl+Alt+W |
+| Create/Update Table of Contents | ⌥⌘C | Ctrl+Alt+C |
+| Format Table | ⌥⌘T | Ctrl+Alt+T |
+| Validate Links | ⌥⌘L | Ctrl+Alt+L |
 
 ### Search
 
@@ -983,13 +1004,13 @@ PurplePlatypus automatically saves and restores:
 
 | Action | macOS | Windows/Linux |
 |--------|-------|---------------|
-| Export HTML | ⌥⌘L | Ctrl+Alt+L |
-| Export PDF | ⌥⌘P | Ctrl+Alt+P |
-| Export TextBundle | ⌥⌘B | Ctrl+Alt+B |
-| Export TextPack | ⌥⌘Z | Ctrl+Alt+Z |
-| Export RTF | ⌥⌘R | Ctrl+Alt+R |
-| Export Word | ⌥⌘W | Ctrl+Alt+W |
-| Export Plain Text | ⌥⌘T | Ctrl+Alt+T |
+| Export HTML | ⇧⌥⌘L | Ctrl+Alt+Shift+L |
+| Export PDF | ⇧⌥⌘P | Ctrl+Alt+Shift+P |
+| Export TextBundle | ⇧⌥⌘B | Ctrl+Alt+Shift+B |
+| Export TextPack | ⇧⌥⌘Z | Ctrl+Alt+Shift+Z |
+| Export RTF | ⇧⌥⌘R | Ctrl+Alt+Shift+R |
+| Export Word | ⇧⌥⌘W | Ctrl+Alt+Shift+W |
+| Export Plain Text | ⇧⌥⌘T | Ctrl+Alt+Shift+T |
 
 ### Window
 

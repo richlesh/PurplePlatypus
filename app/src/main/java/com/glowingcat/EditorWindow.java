@@ -471,25 +471,25 @@ public class EditorWindow {
 
         JMenu exportMenu = new JMenu(Messages.get("menu.file.export"));
         JMenuItem exportHtmlItem = new JMenuItem(Messages.get("menu.file.export.html"));
-        exportHtmlItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_L, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
+        exportHtmlItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_L, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
         exportHtmlItem.addActionListener(debounced(this::exportHtml));
         JMenuItem exportPdfItem = new JMenuItem(Messages.get("menu.file.export.pdf"));
-        exportPdfItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_P, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
+        exportPdfItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_P, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
         exportPdfItem.addActionListener(debounced(this::exportPdf));
         JMenuItem exportTextItem = new JMenuItem(Messages.get("menu.file.export.plainText"));
-        exportTextItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_T, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
+        exportTextItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_T, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
         exportTextItem.addActionListener(debounced(this::exportPlainText));
         JMenuItem exportRtfItem = new JMenuItem(Messages.get("menu.file.export.rtf"));
-        exportRtfItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_R, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
+        exportRtfItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_R, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
         exportRtfItem.addActionListener(debounced(this::exportRtf));
         JMenuItem exportTextBundleItem = new JMenuItem(Messages.get("menu.file.export.textBundle"));
-        exportTextBundleItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_B, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
+        exportTextBundleItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_B, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
         exportTextBundleItem.addActionListener(debounced(this::exportTextBundle));
         JMenuItem exportTextPackItem = new JMenuItem(Messages.get("menu.file.export.textPack"));
-        exportTextPackItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_Z, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
+        exportTextPackItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_Z, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
         exportTextPackItem.addActionListener(debounced(this::exportTextPack));
         JMenuItem exportDocxItem = new JMenuItem(Messages.get("menu.file.export.word"));
-        exportDocxItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_W, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
+        exportDocxItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_W, shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK));
         exportDocxItem.addActionListener(debounced(this::exportDocx));
         exportMenu.add(exportHtmlItem);
         exportMenu.add(exportPdfItem);
@@ -572,20 +572,38 @@ public class EditorWindow {
         editMenu.add(convertLineEndingsItem);
 
         JMenuItem cleanupTablesItem = new JMenuItem(Messages.get("menu.edit.convertPandocTable"));
+        cleanupTablesItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_P,
+                shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
         cleanupTablesItem.addActionListener(e -> cleanupPandocTables());
         editMenu.add(cleanupTablesItem);
+
+        JMenuItem wikiLinkItem = new JMenuItem(Messages.get("menu.edit.convertWikipediaLink"));
+        wikiLinkItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_W,
+                shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
+        wikiLinkItem.addActionListener(e -> {
+            if (!WikiLinkExpander.convertSelection(editorPane, undoManager)) {
+                Toolkit.getDefaultToolkit().beep();
+            }
+        });
+        editMenu.add(wikiLinkItem);
 
         editMenu.addSeparator();
 
         JMenuItem tocItem = new JMenuItem(Messages.get("menu.edit.createToc"));
+        tocItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_C,
+                shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
         tocItem.addActionListener(e -> createOrUpdateToc());
         editMenu.add(tocItem);
 
         JMenuItem formatTableItem = new JMenuItem(Messages.get("menu.edit.formatTable"));
+        formatTableItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_T,
+                shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
         formatTableItem.addActionListener(e -> formatTable());
         editMenu.add(formatTableItem);
 
         JMenuItem validateLinksItem = new JMenuItem(Messages.get("menu.edit.validateLinks"));
+        validateLinksItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_L,
+                shortcutMask | java.awt.event.InputEvent.ALT_DOWN_MASK));
         validateLinksItem.addActionListener(e -> validateLinks());
         editMenu.add(validateLinksItem);
 
@@ -610,6 +628,8 @@ public class EditorWindow {
                 String tableKey = tablesInScope(BoxTableConverter::findTables).isEmpty()
                         ? "menu.edit.convertPandocTable" : "menu.edit.convertBoxTable";
                 cleanupTablesItem.setText(Messages.get(hasSel ? tableKey + ".selection" : tableKey));
+                wikiLinkItem.setEnabled(hasSel
+                        && WikiLinkExpander.linkForSelection(editorPane.getSelectedText()) != null);
                 zapGremlinsItem.setText(hasSel ? Messages.get("menu.edit.zapGremlins.selection") : Messages.get("menu.edit.zapGremlins"));
                 htmlEncodeItem.setText(hasSel ? Messages.get("menu.edit.htmlEncode.selection") : Messages.get("menu.edit.htmlEncode"));
                 // Update TOC item text based on whether a TOC already exists
@@ -1616,6 +1636,8 @@ public class EditorWindow {
 
     private void wireListeners() {
         editorPane.getDocument().addUndoableEditListener(undoManager);
+        // <<Title>> becomes a Wikipedia link as soon as the closing >> is typed
+        WikiLinkExpander.install(editorPane, undoManager);
         editorPane.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) { updatePreview(); markDirty(); updateStats(); }
