@@ -21,6 +21,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Cross-platform** — Runs on macOS (ARM64), Windows (x64, ARM64), and Linux (x64, ARM64)
 - **Native look and feel** — Uses the platform's native UI (Aqua on macOS, Windows 11 on Windows, GTK on Linux)
 - **macOS integration** — Menu bar in the system menu bar, About and Settings in the application menu (AI Settings and License Key are in the Help menu), native file dialogs, Command key shortcuts
+- **Outline sidebar** — A button at the left end of the toolbar (two vertical rectangles) opens a sidebar with the document's headings as a tree. Click a heading to jump to it in the editor; the heading containing the caret stays highlighted. Drag a heading to move its whole section, subsections included, to another place in the tree; the section's heading levels are adjusted to fit and one Undo reverses the move. Headings in code blocks and front matter are ignored, and the sidebar's visibility and width are remembered
 - **Toolbar** — Status bar showing the full file path with document statistics, toggle buttons for word wrap, invisible characters, spell check, synchronized scrolling, preview, reload, AI panel and light/dark UI modes.
 - **Dark mode** — Toggle between light and dark themes; dark mode applies to the editor, preview, AI chat, toolbar, and dialogs
 - **Line numbers** — A line number gutter on the left side of the editor that stays in sync as you scroll and type

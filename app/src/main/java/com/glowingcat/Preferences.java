@@ -131,6 +131,12 @@ public class Preferences {
     /** Whether the AI chat pane is visible. */
     private boolean aiVisible = true;
 
+    /** Whether the outline sidebar is visible. */
+    private boolean outlineVisible = false;
+
+    /** Width of the outline sidebar (outline/content divider location). */
+    private int outlineDivider = 220;
+
     /** Whether dark mode is enabled. */
     private boolean darkMode = false;
 
@@ -242,6 +248,10 @@ public class Preferences {
     public void setMainDivider(int mainDivider) { this.mainDivider = mainDivider; }
     public boolean isPreviewVisible() { return previewVisible; }
     public void setPreviewVisible(boolean previewVisible) { this.previewVisible = previewVisible; }
+    public boolean isOutlineVisible() { return outlineVisible; }
+    public void setOutlineVisible(boolean outlineVisible) { this.outlineVisible = outlineVisible; }
+    public int getOutlineDivider() { return outlineDivider; }
+    public void setOutlineDivider(int outlineDivider) { this.outlineDivider = outlineDivider; }
     public boolean isAiVisible() { return aiVisible; }
     public void setAiVisible(boolean aiVisible) { this.aiVisible = aiVisible; }
     public boolean isDarkMode() { return darkMode; }

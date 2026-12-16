@@ -71,9 +71,10 @@ The editor window consists of:
 
 1. **Menu bar** — File, Edit, Search, Markdown, Window, and Help menus (on macOS the menu bar is in the system menu bar)
 2. **Toolbar** — File path display, document statistics, and toggle buttons
-3. **Editor pane** — Markdown source with line numbers (left)
-4. **Preview pane** — Rendered HTML preview (right)
-5. **AI Chat panel** — AI writing assistant (far right, toggleable)
+3. **Outline sidebar** — The document's headings as a tree (far left, toggleable)
+4. **Editor pane** — Markdown source with line numbers
+5. **Preview pane** — Rendered HTML preview (right)
+6. **AI Chat panel** — AI writing assistant (far right, toggleable)
 
 <div style="text-align: center;">
 
@@ -85,6 +86,7 @@ The editor window consists of:
 
 The toolbar at the top shows:
 
+- **Outline** — At the far left, a button with two vertical rectangles shows or hides the [outline sidebar](#outline-sidebar)
 - **File path** — Full path to the current file
 - **Document statistics** — Live line count, word count, and character count (e.g., `L: 42  W: 350  C: 2100`)
 - **Toggle buttons** (left to right):
@@ -102,6 +104,30 @@ The toolbar at the top shows:
 ![Toolbar](assets/Toolbar.png){width=75%}
 
 </div>
+
+### Outline Sidebar
+
+Click the sidebar button at the left end of the toolbar to show the document's headings (H1 to H6) as a tree, nested by level. The sidebar is closed by default; its visibility and width are remembered between sessions.
+
+- **Go to a heading** — Click it. The editor scrolls to the heading and takes focus, and the preview follows if synchronized scrolling is on. With the keyboard, use the arrow keys to move through the tree and Return to jump and return to the editor.
+- **Follow the caret** — The heading whose section contains the caret is highlighted as you type and move around.
+- **Collapse and expand** — Use the arrows next to headings that have subsections. Collapsed headings stay collapsed while you edit.
+- **Move a section** — Drag a heading to a new place in the tree. A thin line shows where it will land. The whole section moves with it: the text below the heading up to the next heading of the same or a higher level, including its subsections.
+
+When you drop a section, its heading levels change to fit its new neighbours:
+
+| Drop it | Result |
+|---------|--------|
+| Between two H2 headings | It becomes an H2; an H3 inside it stays an H3 |
+| Inside an H2 that has no subsections | It becomes an H3, and its own subsections go down a level |
+| Between two H3 headings, from an H2 | It becomes an H3 and its subsections shift the same amount |
+
+Some details:
+
+- A section can't be dropped inside itself, and a move that would push a heading past H6 or above H1 is refused.
+- Sections are kept separated by a blank line, and `#` lines inside code blocks are never changed.
+- One Undo (⌘Z / Ctrl+Z) reverses the whole move, including the level changes.
+- Headings inside fenced code blocks and YAML front matter are not listed.
 
 ---
 

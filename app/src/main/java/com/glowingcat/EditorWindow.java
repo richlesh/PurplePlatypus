@@ -130,6 +130,13 @@ public class EditorWindow {
     private AIChatPreferences aiPreferences;
     private JSplitPane editorPreviewSplit;
     private JSplitPane mainSplit;
+    private JSplitPane outlineSplit;
+    private OutlinePanel outlinePanel;
+    private JToggleButton outlineToggle;
+    private boolean outlineVisible = false;
+    private int lastOutlineDivider = -1;
+    private javax.swing.Timer outlineTimer;
+    private javax.swing.Timer outlineCaretTimer;
     private JLabel filePathLabel;
     private JToggleButton previewToggle;
     private JToggleButton aiToggle;
@@ -1192,6 +1199,37 @@ public class EditorWindow {
         filePathLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
         toolbar.add(filePathLabel, BorderLayout.CENTER);
 
+        // Outline sidebar toggle at the top left
+        outlineToggle = new JToggleButton();
+        outlineToggle.setUI(new BasicToggleButtonUI());
+        outlineToggle.setToolTipText(Messages.get("toolbar.outline"));
+        outlineToggle.setIcon(new Icon() {
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(c.getForeground());
+                g2.setStroke(new BasicStroke(1.5f));
+                // Two vertical rectangles: a narrow sidebar beside the page
+                g2.drawRoundRect(x + 2, y + 4, 16, 12, 3, 3);
+                g2.drawLine(x + 8, y + 4, x + 8, y + 16);
+                g2.fillRect(x + 3, y + 6, 4, 8);
+                g2.dispose();
+            }
+            @Override public int getIconWidth() { return 20; }
+            @Override public int getIconHeight() { return 20; }
+        });
+        outlineToggle.setFocusPainted(false);
+        outlineToggle.setBorderPainted(false);
+        outlineToggle.setContentAreaFilled(false);
+        outlineToggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        outlineToggle.setPreferredSize(new Dimension(28, 28));
+        outlineToggle.addActionListener(e -> setOutlineVisible(outlineToggle.isSelected()));
+        JPanel outlinePanelHolder = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        outlinePanelHolder.setOpaque(false);
+        outlinePanelHolder.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
+        outlinePanelHolder.add(outlineToggle);
+        toolbar.add(outlinePanelHolder, BorderLayout.WEST);
+
         JPanel togglePanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         togglePanel.setOpaque(false);
 
@@ -1535,7 +1573,90 @@ public class EditorWindow {
         mainSplit.setResizeWeight(1.0);
         mainSplit.setDividerLocation(frame.getWidth() - 400);
 
-        frame.add(mainSplit, BorderLayout.CENTER);
+        // Outline sidebar to the left of everything else; hidden until the toggle is pressed
+        outlinePanel = new OutlinePanel(new OutlinePanel.Listener() {
+            @Override public void goTo(int line, boolean focusEditor) { outlineGoTo(line, focusEditor); }
+            @Override public boolean move(int srcLine, int parentLine, int childIndex) {
+                return outlineMove(srcLine, parentLine, childIndex);
+            }
+        });
+        outlineSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, outlinePanel, mainSplit);
+        outlineSplit.setResizeWeight(0.0);
+        outlineSplit.setLeftComponent(null);
+        outlineSplit.setDividerSize(0);
+        outlineTimer = new javax.swing.Timer(250, e -> {
+            outlinePanel.setText(editorPane.getText());
+            updateOutlineCaret();
+        });
+        outlineTimer.setRepeats(false);
+        outlineCaretTimer = new javax.swing.Timer(120, e -> updateOutlineCaret());
+        outlineCaretTimer.setRepeats(false);
+        editorPane.addCaretListener(e -> {
+            if (outlineVisible) outlineCaretTimer.restart();
+        });
+
+        frame.add(outlineSplit, BorderLayout.CENTER);
+    }
+
+    // --- Outline sidebar ---
+
+    private void setOutlineVisible(boolean visible) {
+        outlineVisible = visible;
+        if (visible) {
+            outlineSplit.setLeftComponent(outlinePanel);
+            outlineSplit.setDividerSize(UIManager.getInt("SplitPane.dividerSize"));
+            outlineSplit.setDividerLocation(lastOutlineDivider > 0 ? lastOutlineDivider : 220);
+            outlinePanel.setText(editorPane.getText());
+            updateOutlineCaret();
+        } else {
+            if (outlineSplit.getLeftComponent() != null && outlineSplit.getDividerLocation() > 0) {
+                lastOutlineDivider = outlineSplit.getDividerLocation();
+            }
+            outlineSplit.setLeftComponent(null);
+            outlineSplit.setDividerSize(0);
+        }
+        outlineSplit.revalidate();
+        outlineSplit.repaint();
+        outlineToggle.setSelected(visible);
+        outlineToggle.setBackground(visible ? preferences.getButtonHighlightColorObj() : null);
+        outlineToggle.setContentAreaFilled(visible);
+        outlineToggle.setOpaque(visible);
+    }
+
+    /** Selects, in the outline, the heading that contains the caret. */
+    private void updateOutlineCaret() {
+        if (!outlineVisible) return;
+        try {
+            outlinePanel.selectHeadingAt(editorPane.getLineOfOffset(editorPane.getCaretPosition()));
+        } catch (javax.swing.text.BadLocationException ex) {
+            // ignore
+        }
+    }
+
+    private void outlineGoTo(int line, boolean focusEditor) {
+        try {
+            int target = Math.max(0, Math.min(line, editorPane.getLineCount() - 1));
+            editorPane.setCaretPosition(editorPane.getLineStartOffset(target));
+            scrollEditorToCaret();
+            if (focusEditor) editorPane.requestFocusInWindow();
+        } catch (javax.swing.text.BadLocationException ex) {
+            // ignore
+        }
+    }
+
+    /** A heading was dragged in the outline: moves its section in the document. */
+    private boolean outlineMove(int srcLine, int parentLine, int childIndex) {
+        String text = editorPane.getText();
+        if (!text.equals(outlinePanel.snapshot())) {
+            outlineTimer.restart(); // the outline is behind the editor; refresh and let the user retry
+            return false;
+        }
+        OutlineSections.Move moved = OutlineSections.move(text, srcLine, parentLine, childIndex);
+        if (moved == null) return false;
+        OutlineSections.replaceText(editorPane, undoManager, text, moved.text());
+        outlineGoTo(moved.headingLine(), false);
+        outlineTimer.restart();
+        return true;
     }
 
     private void toggleDarkMode() {
@@ -1661,6 +1782,15 @@ public class EditorWindow {
         }
         preferences.setPreviewVisible(previewVisible);
         preferences.setAiVisible(aiVisible);
+        // Divider positions are measured inside the content pane, so add back the sidebar's width
+        if (outlineVisible) {
+            int shift = outlineSplit.getDividerLocation() + outlineSplit.getDividerSize();
+            preferences.setMainDivider(preferences.getMainDivider() + shift);
+            preferences.setOutlineDivider(outlineSplit.getDividerLocation());
+        } else if (lastOutlineDivider > 0) {
+            preferences.setOutlineDivider(lastOutlineDivider);
+        }
+        preferences.setOutlineVisible(outlineVisible);
         preferences.save();
     }
 
@@ -1668,7 +1798,13 @@ public class EditorWindow {
         // Restore divider positions after the frame is visible and laid out
         SwingUtilities.invokeLater(() -> {
             editorPreviewSplit.setDividerLocation(preferences.getEditorPreviewDivider());
-            mainSplit.setDividerLocation(preferences.getMainDivider());
+            lastOutlineDivider = preferences.getOutlineDivider();
+            int outlineShift = 0;
+            if (preferences.isOutlineVisible()) {
+                setOutlineVisible(true);
+                outlineShift = lastOutlineDivider + outlineSplit.getDividerSize();
+            }
+            mainSplit.setDividerLocation(Math.max(100, preferences.getMainDivider() - outlineShift));
 
             // Restore pane visibility
             if (!preferences.isPreviewVisible()) {
@@ -1694,6 +1830,10 @@ public class EditorWindow {
         });
     }
 
+    private void scheduleOutlineUpdate() {
+        if (outlineVisible && outlineTimer != null) outlineTimer.restart();
+    }
+
     private void wireListeners() {
         editorPane.getDocument().addUndoableEditListener(undoManager);
         // Pasting an image (a screenshot) saves it next to the document and inserts a link
@@ -1704,11 +1844,11 @@ public class EditorWindow {
         WikiLinkExpander.install(editorPane, undoManager);
         editorPane.getDocument().addDocumentListener(new DocumentListener() {
             @Override
-            public void insertUpdate(DocumentEvent e) { updatePreview(); markDirty(); updateStats(); }
+            public void insertUpdate(DocumentEvent e) { updatePreview(); markDirty(); updateStats(); scheduleOutlineUpdate(); }
             @Override
-            public void removeUpdate(DocumentEvent e) { updatePreview(); markDirty(); updateStats(); }
+            public void removeUpdate(DocumentEvent e) { updatePreview(); markDirty(); updateStats(); scheduleOutlineUpdate(); }
             @Override
-            public void changedUpdate(DocumentEvent e) { updatePreview(); markDirty(); updateStats(); }
+            public void changedUpdate(DocumentEvent e) { updatePreview(); markDirty(); updateStats(); scheduleOutlineUpdate(); }
         });
 
         // Synchronized scrolling: editor scroll drives preview scroll
