@@ -25,6 +25,7 @@ public class PreferencesDialog extends JDialog {
     private final JComboBox<Integer> previewCodeSizeCombo;
     private final JComboBox<String> spellCheckLanguageCombo;
     private final JCheckBox styleChecksBox;
+    private final StylesheetChooser stylesheetChooser;
     private final JComboBox<String> uiLanguageCombo;
     private final Color[] selectionColor;
     private final JCheckBox useTabsBox;
@@ -62,6 +63,8 @@ public class PreferencesDialog extends JDialog {
         tabSizeSpinner = new JSpinner(new SpinnerNumberModel(prefs.getTabSize(), 1, 8, 1));
 
         buttonHighlightColor = new Color[]{prefs.getButtonHighlightColorObj()};
+
+        stylesheetChooser = new StylesheetChooser(prefs.getPreviewStylesheet());
 
         // Initialize UI language combo
         String[] uiLanguages = {"System Default", "English", "Español", "Français", "Deutsch", "Italiano", "日本語", "中文"};
@@ -103,7 +106,7 @@ public class PreferencesDialog extends JDialog {
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         JButton okButton = new JButton(Messages.get("dialog.prefs.ok"));
         JButton cancelButton = new JButton(Messages.get("dialog.prefs.cancel"));
-        okButton.addActionListener(e -> { confirmed = true; dispose(); });
+        okButton.addActionListener(e -> { if (stylesheetChooser.validatePath()) { confirmed = true; dispose(); } });
         cancelButton.addActionListener(e -> dispose());
         buttonPanel.add(okButton);
         buttonPanel.add(cancelButton);
@@ -186,6 +189,28 @@ public class PreferencesDialog extends JDialog {
         panel.add(new JLabel(Messages.get("dialog.prefs.size")), gbc);
         gbc.gridx = 1; gbc.fill = GridBagConstraints.HORIZONTAL;
         panel.add(previewCodeSizeCombo, gbc);
+
+        // Separator
+        gbc.gridy = ++row; gbc.gridx = 0; gbc.gridwidth = 2; gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.insets = new Insets(10, 6, 10, 6);
+        panel.add(new JSeparator(), gbc);
+        gbc.insets = new Insets(4, 6, 4, 6);
+
+        // Preview stylesheet section
+        gbc.gridy = ++row; gbc.gridx = 0; gbc.gridwidth = 2;
+        JLabel stylesheetHeader = new JLabel(Messages.get("dialog.prefs.stylesheet"));
+        stylesheetHeader.setFont(stylesheetHeader.getFont().deriveFont(Font.BOLD));
+        panel.add(stylesheetHeader, gbc);
+
+        gbc.gridy = ++row; gbc.fill = GridBagConstraints.HORIZONTAL;
+        panel.add(stylesheetChooser, gbc);
+
+        gbc.gridy = ++row; gbc.fill = GridBagConstraints.NONE;
+        JLabel stylesheetHint = new JLabel(Messages.get("dialog.prefs.stylesheet.hint"));
+        stylesheetHint.setFont(stylesheetHint.getFont().deriveFont(Font.PLAIN, stylesheetHint.getFont().getSize2D() - 1f));
+        stylesheetHint.setForeground(Color.GRAY);
+        panel.add(stylesheetHint, gbc);
+        gbc.gridwidth = 1;
 
         // Separator
         gbc.gridy = ++row; gbc.gridx = 0; gbc.gridwidth = 2; gbc.fill = GridBagConstraints.HORIZONTAL;
@@ -289,6 +314,7 @@ public class PreferencesDialog extends JDialog {
         prefs.setUseTabs(useTabsBox.isSelected());
         prefs.setTabSize((Integer) tabSizeSpinner.getValue());
         prefs.setButtonHighlightColor(buttonHighlightColor[0]);
+        prefs.setPreviewStylesheet(stylesheetChooser.getPath());
         String selectedDisplayName = (String) spellCheckLanguageCombo.getSelectedItem();
         prefs.setSpellCheckLanguage(LanguageDownloader.getCodeForDisplayName(selectedDisplayName));
         prefs.setStyleChecks(styleChecksBox.isSelected());

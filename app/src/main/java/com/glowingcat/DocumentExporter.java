@@ -401,7 +401,7 @@ final class DocumentExporter {
             java.util.regex.Pattern.CASE_INSENSITIVE);
 
 
-    private static String inlineCssImports(String css, File baseDir, int depth) {
+    static String inlineCssImports(String css, File baseDir, int depth) {
         if (depth > 5) return css;
         java.util.regex.Matcher m = CSS_IMPORT.matcher(css);
         StringBuilder sb = new StringBuilder();

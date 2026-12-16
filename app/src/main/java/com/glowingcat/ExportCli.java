@@ -57,8 +57,12 @@ public final class ExportCli {
               --mermaid-svg       convert Mermaid diagrams to SVG
               --convert-links     change links to .md files into links to .html files
 
+            HTML and PDF options:
+              --css FILE          use your own stylesheet instead of the one set in Settings
+                                  (--css= with no file uses only the built-in style)
+              --light, --dark     theme (default: the app's setting)
+
             Other options:
-              --light, --dark     theme for HTML and PDF (default: the app's setting)
               -h, --help          show this help
               --version           show the version
 
@@ -68,7 +72,7 @@ public final class ExportCli {
 
     /** Parsed command line. */
     record Args(File input, File output, HtmlExportProcessor.Options options,
-                Boolean dark, boolean help, boolean version, List<String> htmlOptionsUsed) {}
+                Boolean dark, boolean help, boolean version, List<String> htmlOptionsUsed, String css) {}
 
     /** Thrown for a bad command line; the message is shown with a pointer to --help. */
     static final class UsageException extends Exception {
@@ -84,6 +88,7 @@ public final class ExportCli {
         boolean embedImages = false, embedSvg = false, embedStyles = false, mathMl = false,
                 mermaidSvg = false, convertLinks = false, help = false, version = false;
         Boolean dark = null;
+        String css = null;
         List<String> htmlOptions = new ArrayList<>();
 
         for (int i = 0; i < argv.length; i++) {
@@ -126,13 +131,20 @@ public final class ExportCli {
                 case "mathml", "embed-math" -> { mathMl = true; htmlOptions.add(arg); }
                 case "mermaid-svg" -> { mermaidSvg = true; htmlOptions.add(arg); }
                 case "convert-links" -> { convertLinks = true; htmlOptions.add(arg); }
+                case "css" -> {
+                    if (value == null) {
+                        if (i + 1 >= argv.length) throw new UsageException(arg + " needs a file name");
+                        value = argv[++i];
+                    }
+                    css = value;
+                }
                 case "dark" -> dark = Boolean.TRUE;
                 case "light" -> dark = Boolean.FALSE;
                 case "h", "help" -> help = true;
                 case "version" -> version = true;
                 default -> throw new UsageException("unknown option: " + arg);
             }
-            if (value != null && !List.of("i", "input", "o", "output").contains(name)) {
+            if (value != null && !List.of("i", "input", "o", "output", "css").contains(name)) {
                 throw new UsageException(arg + " does not take a value");
             }
         }
@@ -146,7 +158,7 @@ public final class ExportCli {
         }
         return new Args(input, output,
                 new HtmlExportProcessor.Options(embedImages, embedSvg, embedStyles, mathMl, mermaidSvg, convertLinks),
-                dark, help, version, htmlOptions);
+                dark, help, version, htmlOptions, css);
     }
 
     /** Held so the logger (and its level) isn't garbage collected. */
@@ -204,10 +216,22 @@ public final class ExportCli {
                     + format.name().toLowerCase() + " output: " + String.join(" ", args.htmlOptionsUsed()));
         }
 
+        if (args.css() != null && format != DocumentExporter.Format.HTML && format != DocumentExporter.Format.PDF) {
+            err.println("purpleplatypus-export: warning: ignoring --css for "
+                    + format.name().toLowerCase() + " output");
+        }
+
         try {
             String markdown = Files.readString(source.toPath(), StandardCharsets.UTF_8);
             Preferences prefs = Preferences.load();
             if (args.dark() != null) prefs.setDarkMode(args.dark());
+            if (args.css() != null) {
+                if (!args.css().isEmpty() && !UserStylesheet.isUsable(args.css())) {
+                    err.println("purpleplatypus-export: stylesheet not found: " + args.css());
+                    return FAILED;
+                }
+                prefs.setPreviewStylesheet(args.css());
+            }
             File parent = output.getParentFile();
             if (parent != null) Files.createDirectories(parent.toPath());
 

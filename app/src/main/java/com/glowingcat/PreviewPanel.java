@@ -676,6 +676,12 @@ public class PreviewPanel extends JPanel {
             sb.append("<script>").append(WebResources.lightboxJs()).append("</script>");
         }
 
+        // The user's own stylesheet comes last so it can override everything above
+        String userCss = UserStylesheet.css(preferences != null ? preferences.getPreviewStylesheet() : "", !forExport);
+        if (!userCss.isEmpty()) {
+            sb.append("<style id=\"pp-user-stylesheet\">").append(userCss).append("</style>");
+        }
+
         sb.append("</head><body dir=\"auto\"").append(dark ? " class=\"dark-mode\"" : "").append(">").append(bodyHtml).append("</body></html>");
         return sb.toString();
     }

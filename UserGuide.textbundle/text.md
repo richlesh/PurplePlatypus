@@ -855,7 +855,7 @@ Export your Markdown to various formats:
 | Format | Shortcut | Description |
 |--------|----------|-------------|
 | HTML | ⇧⌥⌘L / Ctrl+Alt+Shift+L | Fully styled HTML with CSS; see [HTML Export Options](#html-export-options) |
-| PDF | ⇧⌥⌘P / Ctrl+Alt+Shift+P | Print-quality PDF (URLs shown in parentheses) |
+| PDF | ⇧⌥⌘P / Ctrl+Alt+Shift+P | Print-quality PDF (URLs shown in parentheses); asks for an optional [stylesheet](#custom-stylesheets) |
 | TextBundle | ⇧⌥⌘B / Ctrl+Alt+Shift+B | .textbundle package with images in assets/ |
 | TextPack | ⇧⌥⌘Z / Ctrl+Alt+Shift+Z | Compressed .textpack (zipped TextBundle) |
 | RTF | ⇧⌥⌘R / Ctrl+Alt+Shift+R | Rich Text with headings, bold, italic, lists |
@@ -873,6 +873,7 @@ Before asking for the file name, Export HTML asks which of these options to use:
   - **Convert Math to MathML** — Formulas are converted to MathML, which browsers display without MathJax
   - **Convert Mermaid Diagrams to SVG** — Diagrams are drawn during the export and written into the file as SVG
 - **Convert .md links to .html** — Links to `.md` and `.markdown` files are changed to `.html`, keeping any `#heading`
+- **Custom stylesheet** — A CSS file added after the built-in style; see [Custom Stylesheets](#custom-stylesheets). The field starts with the stylesheet from Settings; click **Clear** to export with only the built-in style. The file's CSS is written into the page, so the exported file doesn't need the stylesheet next to it. Relative `url(...)` references in it are left as written, so use web addresses or `data:` URLs for fonts and images, or keep them in the same relative place next to the HTML file.
 
 <div style="text-align: center;">
 
@@ -914,6 +915,7 @@ purpleplatypus-export -i notes.md -o notes.docx
 | `--mathml` (or `--embed-math`) | Convert Math to MathML |
 | `--mermaid-svg` | Convert Mermaid Diagrams to SVG |
 | `--convert-links` | Convert .md links to .html |
+| `--css FILE` | Stylesheet for HTML and PDF, instead of the one in Settings (`--css=` with no file uses only the built-in style) |
 | `--light`, `--dark` | Theme for HTML and PDF (default: your setting) |
 | `-h`, `--help` / `--version` | Show help or the version |
 
@@ -1023,6 +1025,37 @@ Open Settings from PurplePlatypus menu -> Settings... (on all platforms).
 ![Settings Dialog](assets/SettingsDialog.png){width=50%}
 
 </div>
+
+### Preview Stylesheet
+
+| Setting | Default |
+|---------|---------|
+| Preview Stylesheet | None (built-in style only) |
+
+Click **Choose...** to pick a CSS file, or **Clear** to go back to the built-in style. The stylesheet applies to the preview, HTML export, and PDF export in all open windows, and OK is refused if the file can't be found. See [Custom Stylesheets](#custom-stylesheets).
+
+### Custom Stylesheets
+
+A custom stylesheet restyles the preview and the HTML and PDF exports without touching the built-in style. Set one for everything in Settings, or choose a different one for a single HTML or PDF export in the export dialog. (Word, RTF, and plain text exports don't use stylesheets.)
+
+How it works:
+
+- The CSS file is added after the built-in style, so your rules win when they have the same specificity. To change something the built-in style already sets, write a rule for the same element, or make yours more specific.
+- Local `@import` rules in your file are written into the page, relative to the stylesheet's own folder. Imports of web addresses are kept as they are.
+- In dark mode the page's `body` has the class `dark-mode`; write `body.dark-mode h1 { ... }` for dark-mode rules.
+- The preview picks up a changed file when you press **Reload** in the toolbar; after changing the setting in Settings, all open windows update at once.
+- A file that is missing or unreadable is ignored in the preview, and an export refuses it with a message.
+
+A small example:
+
+```css
+body { max-width: 42em; margin: 0 auto; font-family: Georgia, serif; }
+h1, h2, h3 { font-family: "Helvetica Neue", sans-serif; color: #5b2a86; }
+body.dark-mode h1, body.dark-mode h2, body.dark-mode h3 { color: #c9a7ff; }
+blockquote { border-left: 4px solid #b482ff; }
+```
+
+In a saved HTML export, relative `url(...)` references in your stylesheet are kept as written. In the preview and in PDF export they are read relative to the stylesheet's folder.
 
 ### Window State
 

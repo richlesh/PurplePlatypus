@@ -3562,6 +3562,9 @@ public class EditorWindow {
         optionsPanel.add(Box.createVerticalStrut(6));
         convertLinksBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         optionsPanel.add(convertLinksBox);
+        optionsPanel.add(Box.createVerticalStrut(10));
+        StylesheetChooser stylesheetChooser = new StylesheetChooser(preferences.getPreviewStylesheet());
+        optionsPanel.add(stylesheetPanel(stylesheetChooser));
 
         JOptionPane optionPane = new JOptionPane(optionsPanel, JOptionPane.PLAIN_MESSAGE,
                 JOptionPane.OK_CANCEL_OPTION);
@@ -3569,29 +3572,31 @@ public class EditorWindow {
         optionsDialog.setVisible(true);
         optionsDialog.dispose();
         if (!Integer.valueOf(JOptionPane.OK_OPTION).equals(optionPane.getValue())) return;
+        if (!stylesheetChooser.validatePath()) return;
+        final String stylesheet = stylesheetChooser.getPath();
         HtmlExportProcessor.Options options = new HtmlExportProcessor.Options(
                 embedBox.isSelected(), embedSvgBox.isSelected(), embedStylesBox.isSelected(),
                 mathMlBox.isSelected(), mermaidSvgBox.isSelected(), convertLinksBox.isSelected());
         // On macOS a native save panel opened while the options dialog's window is still
         // closing can dismiss itself at once (returning null). Give the window time to close.
-        javax.swing.Timer openSave = new javax.swing.Timer(250, ev -> exportHtmlToFile(options));
+        javax.swing.Timer openSave = new javax.swing.Timer(250, ev -> exportHtmlToFile(options, stylesheet));
         openSave.setRepeats(false);
         openSave.start();
     }
 
-    private void exportHtmlToFile(HtmlExportProcessor.Options options) {
+    private void exportHtmlToFile(HtmlExportProcessor.Options options, String stylesheet) {
         // Keep the accelerator de-duplication active while the Save dialog is up.
         acceleratorActionInProgress = true;
         try {
             frame.toFront();
-            exportHtmlSave(options);
+            exportHtmlSave(options, stylesheet);
         } finally {
             acceleratorActionInProgress = false;
             lastAcceleratorActionTime = System.currentTimeMillis();
         }
     }
 
-    private void exportHtmlSave(HtmlExportProcessor.Options options) {
+    private void exportHtmlSave(HtmlExportProcessor.Options options, String stylesheet) {
         FileDialog dialog = new FileDialog(frame, Messages.get("menu.file.export") + " HTML", FileDialog.SAVE);
         if (currentFile != null) {
             dialog.setDirectory(currentFile.getParent());
@@ -3612,6 +3617,7 @@ public class EditorWindow {
 
         final String markdown = editorPane.getText();
         final File source = currentFile;
+        final Preferences exportPrefs = withStylesheet(stylesheet);
 
         // Downloads and the Math/Mermaid conversion take a while, and the conversion uses a
         // JavaFX window that calls back into the event thread on macOS, so work off the EDT.
@@ -3620,7 +3626,7 @@ public class EditorWindow {
             @Override
             protected DocumentExporter.HtmlResult doInBackground() throws IOException {
                 DocumentExporter.HtmlResult r = DocumentExporter.exportHtml(markdown, source, options,
-                        preferences, DocumentExporter.defaultFetcher());
+                        exportPrefs, DocumentExporter.defaultFetcher());
                 Files.writeString(outFile.toPath(), r.html(), StandardCharsets.UTF_8);
                 return r;
             }
@@ -3643,7 +3649,52 @@ public class EditorWindow {
         }.execute();
     }
 
+    /** A stylesheet row, with its label, for the export dialogs. */
+    private JPanel stylesheetPanel(StylesheetChooser chooser) {
+        JPanel panel = new JPanel(new BorderLayout(0, 4));
+        JLabel label = new JLabel(Messages.get("stylesheet.label"));
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panel.add(label, BorderLayout.NORTH);
+        panel.add(chooser, BorderLayout.CENTER);
+        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return panel;
+    }
+
+    /** The settings, with {@code stylesheet} (empty for none) as the stylesheet, for one export. */
+    private Preferences withStylesheet(String stylesheet) {
+        if (stylesheet.equals(preferences.getPreviewStylesheet())) return preferences;
+        Preferences copy = preferences.copy();
+        copy.setPreviewStylesheet(stylesheet);
+        return copy;
+    }
+
     private void exportPdf() {
+        // Ask for the stylesheet first, then for the file name.
+        StylesheetChooser stylesheetChooser = new StylesheetChooser(preferences.getPreviewStylesheet());
+        JOptionPane optionPane = new JOptionPane(stylesheetPanel(stylesheetChooser), JOptionPane.PLAIN_MESSAGE,
+                JOptionPane.OK_CANCEL_OPTION);
+        JDialog optionsDialog = optionPane.createDialog(frame, Messages.get("menu.file.export") + " PDF");
+        optionsDialog.setVisible(true);
+        optionsDialog.dispose();
+        if (!Integer.valueOf(JOptionPane.OK_OPTION).equals(optionPane.getValue())) return;
+        if (!stylesheetChooser.validatePath()) return;
+        final String stylesheet = stylesheetChooser.getPath();
+        // A native save panel opened while the options dialog is still closing can dismiss itself
+        javax.swing.Timer openSave = new javax.swing.Timer(250, ev -> {
+            acceleratorActionInProgress = true;
+            try {
+                frame.toFront();
+                exportPdfSave(stylesheet);
+            } finally {
+                acceleratorActionInProgress = false;
+                lastAcceleratorActionTime = System.currentTimeMillis();
+            }
+        });
+        openSave.setRepeats(false);
+        openSave.start();
+    }
+
+    private void exportPdfSave(String stylesheet) {
         FileDialog dialog = new FileDialog(frame, Messages.get("menu.file.export") + " PDF", FileDialog.SAVE);
         if (currentFile != null) {
             dialog.setDirectory(currentFile.getParent());
@@ -3661,6 +3712,11 @@ public class EditorWindow {
                 outFile = new File(outFile.getAbsolutePath() + ".pdf");
             }
             final File pdfFile = outFile;
+            if (!stylesheet.equals(preferences.getPreviewStylesheet())) {
+                // The preview doesn't show the chosen stylesheet, so render the page separately
+                exportPdfWithStylesheet(pdfFile, stylesheet);
+                return;
+            }
             javafx.application.Platform.runLater(() -> {
                 javafx.scene.web.WebEngine engine = previewPanel.getWebEngine();
                 if (engine == null) return;
@@ -3685,6 +3741,33 @@ public class EditorWindow {
                 }
             });
         }
+    }
+
+    private void exportPdfWithStylesheet(File pdfFile, String stylesheet) {
+        final String markdown = editorPane.getText();
+        final File source = currentFile;
+        final Preferences exportPrefs = withStylesheet(stylesheet);
+        frame.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws IOException {
+                DocumentExporter.exportPdf(markdown, source, exportPrefs, pdfFile);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                frame.setCursor(Cursor.getDefaultCursor());
+                try {
+                    get();
+                } catch (Exception ex) {
+                    Throwable cause = ex instanceof java.util.concurrent.ExecutionException && ex.getCause() != null
+                            ? ex.getCause() : ex;
+                    JOptionPane.showMessageDialog(frame, Messages.get("msg.error", cause.getMessage()),
+                            Messages.get("msg.error"), JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
     }
 
     private void exportTextBundle() {
@@ -5466,6 +5549,13 @@ public class EditorWindow {
             editorPanel.applyPreferences(preferences);
             previewPanel.forceFullReload();
             updatePreview();
+            // The settings are shared, so the other windows' previews pick up a new stylesheet too
+            for (EditorWindow other : openInstances) {
+                if (other != this) {
+                    other.previewPanel.forceFullReload();
+                    other.updatePreview();
+                }
+            }
             // Notify user if UI language changed (requires restart)
             String newUiLang = preferences.getUiLanguage();
             if (!oldUiLang.equals(newUiLang)) {

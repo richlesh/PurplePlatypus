@@ -82,13 +82,14 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Emoji shortcode validation** — Unknown `:shortcode:` tokens are flagged in the editor with an orange squiggly underline; right-click an underlined shortcode for a list of similar valid shortcodes (prefix, contains, or spelled-like) to replace it with. The known set is the bundled gemoji dataset and can be refreshed on launch from `https://api.github.com/emojis`
 - **Subscript & superscript syntax** — Inline `~subscript~` and `^superscript^` render as `<sub>`/`<sup>` (single tildes; `~~strikethrough~~` is preserved, and code spans are left literal)
 - **Styled preview** — Clean, readable HTML output with custom CSS styling and MathJax support
+- **Custom stylesheet** — Choose your own CSS file in Settings to restyle the preview, HTML export, and PDF export in every open window; the Export HTML and Export PDF dialogs have their own stylesheet chooser, which starts with the Settings choice. The file is added after the built-in style, so it can override it; its local `@import` rules are inlined, and `body.dark-mode` styles it in dark mode. `purpleplatypus-export --css FILE` does the same from the command line
 - **Math** — `$$…$$` and `\[…\]` display math, and `$…$` or `\(…\)` inline math. Inline `$…$` follows the Pandoc rule: the opening `$` must be followed by a non-space character and the closing `$` preceded by one and not followed by a digit, so prices such as `$2,495 (or $8,100)` stay plain text. Write `\$` for a literal dollar sign
 - **Syntax highlighting** — Code blocks in the preview and AI chat are syntax-highlighted via highlight.js with automatic language detection and light/dark theme support
 - **Live Spellcheck** - Live spell and grammar check with customizable dictionaries and language support
 - **Mermaid diagrams** — Mermaid code blocks are rendered as diagrams in both the preview and AI chat panes and right-click to enlarge in lightbox format.
 - **Figure captions** — An image alone in its paragraph that has alt text and is wider than 128px is rendered as a `<figure>` with a visible `<figcaption>` in the preview, HTML export, and PDF. Two or more images in the same paragraph (on one line or consecutive lines) are rendered side by side as a row of figures, each with its own caption; a `{width=32%}` attribute sizes the figure within the row. Images 128px wide or narrower (in any unit, e.g. `{width=1in}`) stay plain images, also within a row. `<br>` in the alt text starts a new caption line, and footnote references (`[^1]`) in the alt text become footnote links. Word export places the caption under the image, honoring `<br>`
 - **Preview fallback** — On platforms where JavaFX WebView is unavailable (e.g. Windows ARM64), the preview gracefully falls back to a Swing-based HTML renderer with reduced functionality
-- **Settings** — Font family and size for the editor and preview, selection and toolbar button highlight colors, tabs, spell-check language and style checks, and UI language. **AI Settings** (Help menu) holds the LLM vendor, model, and API key, web search, the AI chat fonts, and chat bubble colors
+- **Settings** — Font family and size for the editor and preview, the preview stylesheet, selection and toolbar button highlight colors, tabs, spell-check language and style checks, and UI language. **AI Settings** (Help menu) holds the LLM vendor, model, and API key, web search, the AI chat fonts, and chat bubble colors
 - **Window state persistence** — Window size, divider positions, and panel visibility are remembered between sessions
 - **License key** — Optional license key to support continued development; enter via Help > License Key... (also in the PurplePlatypus menu on Windows and Linux)
 - **Emoji support** — Emoji are rendered as Twemoji SVG images in the preview and AI chat panes for consistent color, including BMP symbols such as ✔️, ☹️, and ⚠️ that platform fonts often draw in black-and-white; GitHub-only shortcodes with no Unicode character (e.g. `:shipit:`) render from their hosted GitHub image, with the known set refreshed on launch from `https://api.github.com/emojis`
@@ -150,7 +151,8 @@ Sample configurations for Amazon Bedrock, Anthropic, IBM watsonx.ai, Microsoft A
   - **Convert .md links to .html** — rewrites relative links to `.md`/`.markdown` files, keeping any `#fragment`
 
   Emoji are always downloaded from Twemoji and embedded (cached in `~/.config/glowingcat/purpleplatypus/emoji-cache/`). The lightbox script is always embedded when the document has images or diagrams.
-- **PDF** — Print-to-file via the system's PDF output, with print-friendly links (URLs shown in parentheses)
+  - **Custom stylesheet** — a CSS file added after the built-in style (see Custom stylesheet above); its text is embedded in the page
+- **PDF** — Print-to-file via the system's PDF output, with print-friendly links (URLs shown in parentheses); the export dialog can pick a stylesheet
 - **Word Document (DOCX)** — Export to `.docx` with:
   - Real Heading 1–6 styles (shown in Word's Navigation pane), each with a bookmark so internal `[text](#heading)` links jump to it; external links are clickable hyperlinks that show only the link text
   - Full-width tables with fixed, evenly sized columns, borders, shaded repeating header rows, column alignment, and inline formatting in cells
@@ -183,6 +185,7 @@ purpleplatypus-export -i notes.md -o notes.docx
 | `--mathml` (or `--embed-math`) | Convert math to MathML |
 | `--mermaid-svg` | Convert Mermaid diagrams to SVG |
 | `--convert-links` | Change links to `.md` files into links to `.html` files |
+| `--css FILE` | Stylesheet for HTML and PDF, instead of the one in Settings (`--css=` for the built-in style only) |
 | `--light`, `--dark` | Theme for HTML and PDF (default: the app's setting) |
 | `-h`, `--help` / `--version` | Show help or the version |
 

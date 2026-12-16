@@ -131,6 +131,9 @@ public class Preferences {
     /** Whether the AI chat pane is visible. */
     private boolean aiVisible = true;
 
+    /** The user's own stylesheet (a file path) for the preview and HTML/PDF export; empty for none. */
+    private String previewStylesheet = "";
+
     /** Whether the outline sidebar is visible. */
     private boolean outlineVisible = false;
 
@@ -248,6 +251,14 @@ public class Preferences {
     public void setMainDivider(int mainDivider) { this.mainDivider = mainDivider; }
     public boolean isPreviewVisible() { return previewVisible; }
     public void setPreviewVisible(boolean previewVisible) { this.previewVisible = previewVisible; }
+    public String getPreviewStylesheet() { return previewStylesheet == null ? "" : previewStylesheet; }
+    public void setPreviewStylesheet(String path) { this.previewStylesheet = path == null ? "" : path.trim(); }
+
+    /** An independent copy, for exports that change a setting (such as the stylesheet) for one run. */
+    public Preferences copy() {
+        com.google.gson.Gson gson = new com.google.gson.Gson();
+        return gson.fromJson(gson.toJson(this), Preferences.class);
+    }
     public boolean isOutlineVisible() { return outlineVisible; }
     public void setOutlineVisible(boolean outlineVisible) { this.outlineVisible = outlineVisible; }
     public int getOutlineDivider() { return outlineDivider; }
