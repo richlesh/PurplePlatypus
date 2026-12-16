@@ -131,6 +131,14 @@ public class EditorWindow {
     private JSplitPane editorPreviewSplit;
     private JSplitPane mainSplit;
     private JSplitPane outlineSplit;
+
+    // Autosave: a recovery copy of unsaved work, and a snapshot of each save (see AutosaveStore)
+    private static AutosaveStore autosaveStore;
+    private final String autosaveId = java.util.UUID.randomUUID().toString();
+    private int editCount = 0;
+    private int autosavedEdit = -1;
+    private javax.swing.Timer autosaveTimer;
+    private static final int AUTOSAVE_INTERVAL_MS = 15_000;
     private OutlinePanel outlinePanel;
     private JToggleButton outlineToggle;
     private boolean outlineVisible = false;
@@ -243,6 +251,8 @@ public class EditorWindow {
             @Override
             public void windowClosed(WindowEvent e) {
                 openInstances.remove(EditorWindow.this);
+                if (autosaveTimer != null) autosaveTimer.stop();
+                discardRecoveryNow();
                 if (lastActivated == EditorWindow.this) lastActivated = null;
                 if (pendingActivation == EditorWindow.this) pendingActivation = null;
                 if (windowCount.decrementAndGet() == 0) {
@@ -280,6 +290,7 @@ public class EditorWindow {
         buildMenuBar();
         buildLayout();
         wireListeners();
+        startAutosave();
         restoreWindowState();
 
         // Set initial content
@@ -498,6 +509,9 @@ public class EditorWindow {
         fileMenu.addSeparator();
         fileMenu.add(saveItem);
         fileMenu.add(saveAsItem);
+        JMenuItem versionHistoryItem = new JMenuItem(Messages.get("menu.file.versionHistory"));
+        versionHistoryItem.addActionListener(e -> showVersionHistory());
+        fileMenu.add(versionHistoryItem);
         fileMenu.addSeparator();
 
         JMenuItem pageSetupItem = new JMenuItem(Messages.get("menu.file.pageSetup"));
@@ -2360,10 +2374,117 @@ public class EditorWindow {
         editorPane.setCaretPosition(0);
         undoManager.discardAllEdits();
         dirty = false;
+        discardRecovery();
         updateTitle();
         updateLineEndingsMenuItem();
         updateStats();
         addToRecents(file);
+    }
+
+    // --- Autosave and version history ---
+
+    /** The shared autosave folder. */
+    static synchronized AutosaveStore autosaveStore() {
+        if (autosaveStore == null) autosaveStore = AutosaveStore.forUser();
+        return autosaveStore;
+    }
+
+    private void startAutosave() {
+        autosaveTimer = new javax.swing.Timer(AUTOSAVE_INTERVAL_MS, e -> autosaveTick());
+        autosaveTimer.setInitialDelay(AUTOSAVE_INTERVAL_MS);
+        autosaveTimer.start();
+    }
+
+    /** Writes the recovery copy if there are unsaved changes that aren't in it yet. */
+    private void autosaveTick() {
+        if (!preferences.isAutosaveEnabled()) {
+            if (autosavedEdit != -1) discardRecovery();
+            return;
+        }
+        if (!dirty || editCount == autosavedEdit) return;
+        final String text = editorPane.getText();
+        autosavedEdit = editCount;
+        AutosaveStore store = autosaveStore();
+        if (text.isBlank()) {
+            store.submit(() -> store.deleteRecovery(autosaveId));
+            return;
+        }
+        AutosaveStore.RecoveryMeta meta = new AutosaveStore.RecoveryMeta();
+        meta.path = currentFile != null ? currentFile.getAbsolutePath() : null;
+        meta.name = currentFile != null ? currentFile.getName() : null;
+        meta.savedAt = System.currentTimeMillis();
+        meta.windowsLineEndings = windowsLineEndings;
+        store.submit(() -> store.writeRecovery(autosaveId, meta, text));
+    }
+
+    /** The document is saved, reloaded, or deliberately discarded: its recovery copy isn't needed. */
+    private void discardRecovery() {
+        autosavedEdit = -1;
+        AutosaveStore store = autosaveStore();
+        store.submit(() -> store.deleteRecovery(autosaveId));
+    }
+
+    /** As {@link #discardRecovery()}, but finished before returning, for closing and quitting. */
+    private void discardRecoveryNow() {
+        autosavedEdit = -1;
+        AutosaveStore store = autosaveStore();
+        store.flush();
+        store.deleteRecovery(autosaveId);
+    }
+
+    /** Keeps a snapshot of the saved text, first one of what was on disk if there is no history yet. */
+    private void snapshotOnSave(File file, String savedText, String previousOnDisk) {
+        if (!preferences.isAutosaveEnabled()) return;
+        AutosaveStore store = autosaveStore();
+        store.submit(() -> {
+            if (previousOnDisk != null && store.hasNoSnapshots(file)) store.recordSnapshot(file, previousOnDisk);
+            store.recordSnapshot(file, savedText);
+        });
+    }
+
+    private void showVersionHistory() {
+        if (currentFile == null) {
+            JOptionPane.showMessageDialog(frame, Messages.get("history.saveFirst"),
+                    Messages.get("history.title"), JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        AutosaveDialogs.showHistory(frame, autosaveStore(), currentFile, editorPane.getText(), this::applyHistoryVersion);
+    }
+
+    /** Puts an earlier version in the editor as one undoable change. */
+    private void applyHistoryVersion(String text) {
+        OutlineSections.replaceText(editorPane, undoManager, editorPane.getText(), text);
+        markDirty();
+    }
+
+    /** Opens work recovered after a crash in a window, with its unsaved changes, ready to save. */
+    static EditorWindow openRecovered(AutosaveStore.RecoveryMeta meta, String text) {
+        EditorWindow target = null;
+        for (EditorWindow instance : openInstances) {
+            if (!instance.dirty && instance.currentFile == null) {
+                target = instance;
+                break;
+            }
+        }
+        if (target == null) target = new EditorWindow();
+        target.restoreRecovered(meta.path != null ? new File(meta.path) : null, text, meta.windowsLineEndings);
+        return target;
+    }
+
+    private void restoreRecovered(File file, String text, boolean crlf) {
+        currentFile = file;
+        windowsLineEndings = crlf;
+        if (file != null && file.isFile()) lastModifiedOnDisk = file.lastModified();
+        previewPanel.forceFullReload();
+        editorPane.setText(text);
+        editorPane.setCaretPosition(0);
+        undoManager.discardAllEdits();
+        dirty = true;
+        editCount++;
+        updateTitle();
+        updateLineEndingsMenuItem();
+        updateStats();
+        autosaveTick(); // write a recovery copy now, before the old one is deleted
     }
 
     private void saveFile() {
@@ -2404,6 +2525,17 @@ public class EditorWindow {
     private void writeFile(File file) {
         try {
             String content = editorPane.getText();
+            String savedText = content;
+            // What is on disk now, for the version history if this is the first time it is saved here
+            String previousOnDisk = null;
+            if (preferences.isAutosaveEnabled() && file.isFile() && file.length() < 20_000_000L) {
+                try {
+                    previousOnDisk = Files.readString(file.toPath(), StandardCharsets.UTF_8)
+                            .replace("\r\n", "\n").replace("\r", "\n");
+                } catch (IOException | RuntimeException ex) {
+                    previousOnDisk = null;
+                }
+            }
             if (windowsLineEndings) {
                 // JTextArea normalizes to \n; convert back to \r\n for Windows format
                 content = content.replace("\n", "\r\n");
@@ -2411,6 +2543,8 @@ public class EditorWindow {
             Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
             lastModifiedOnDisk = file.lastModified();
             dirty = false;
+            snapshotOnSave(file, savedText, previousOnDisk);
+            discardRecovery();
             updateTitle();
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(frame, Messages.get("msg.error.saveFile", ex.getMessage()),
@@ -4345,6 +4479,7 @@ public class EditorWindow {
     // --- Dirty tracking ---
 
     private void markDirty() {
+        editCount++;
         if (!dirty) { dirty = true; updateTitle(); }
     }
 
@@ -4423,9 +4558,15 @@ public class EditorWindow {
                 "\"" + filename + "\" has unsaved changes. Do you want to save before closing?",
                 Messages.get("msg.unsavedTitle"), JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE,
                 null, new String[]{Messages.get("msg.save"), Messages.get("msg.dontSave"), Messages.get("msg.cancel")}, "Save");
-        if (choice == 0) { saveFile(); return !dirty; }
-        else if (choice == 1) return true;
-        else return false;
+        if (choice == 0) {
+            saveFile();
+            if (dirty) return false;
+            discardRecoveryNow();
+            return true;
+        } else if (choice == 1) {
+            discardRecoveryNow(); // the user chose to throw these changes away
+            return true;
+        } else return false;
     }
 
     static void exitApplication() {

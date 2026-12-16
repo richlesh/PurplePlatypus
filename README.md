@@ -30,6 +30,7 @@ A lightweight desktop Markdown editor built with Java Swing, featuring a live pr
 - **Recent files** — File > Recents menu shows recently opened documents; selecting one brings its window to front if already open
 - **TextBundle support** — Open and export `.textbundle` packages with images in the `assets/` subfolder; `.textbundle` directories appear as selectable files in the Open dialog on all platforms
 - **TextPack support** — Open and export `.textpack` files (compressed TextBundle archives); Save is disabled for files opened from a TextPack (use Save As or Export instead)
+- **Autosave and crash recovery** — Unsaved work is written to a recovery copy every 15 seconds; if PurplePlatypus quits abnormally, the next launch offers to restore each document with its unsaved changes. Each time you save, a snapshot of the file is kept (the last 50 per file), and File > Version History... shows them with a preview and restores one as a single undoable edit. Everything is stored under `~/.config/glowingcat/purpleplatypus/autosave/` and can be turned off in Settings
 - **Dirty checking** — Prompts to save unsaved changes when closing a window or quitting the application
 - **Undo/Redo** — Full multi-level undo and redo support
 - **Clipboard** — Cut, Copy, and Paste via the Edit menu; they follow keyboard focus, so ⌘/Ctrl+C copies from the preview, the AI chat conversation, or the AI chat input box when that pane is focused. Copying from the preview or AI chat conversation puts rich text (HTML plus plain text) on the clipboard so formatting survives pasting into Word, Mail, and similar apps
@@ -221,6 +222,7 @@ All settings are stored in `~/.config/glowingcat/`. The folder is readable only 
 | `ai-settings.json` | LLM vendor, model, API key, web search provider and API keys, AI fonts, chat colors |
 | `generic.yml` | Generic LLM vendor configuration |
 | `purpleplatypus/user-dictionary.txt` | Words added to the spell checker |
+| `purpleplatypus/autosave/` | Recovery copies of unsaved work (`recovery/`) and saved-version snapshots (`history/`) |
 | `purpleplatypus/languages/` | Downloaded LanguageTool language packs |
 | `glowingcat-ai-*.md` | Last AI system prompt, prompt, and response (developer mode only, when running from an IDE) |
 

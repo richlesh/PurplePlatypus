@@ -26,6 +26,7 @@ public class PreferencesDialog extends JDialog {
     private final JComboBox<String> spellCheckLanguageCombo;
     private final JCheckBox styleChecksBox;
     private final StylesheetChooser stylesheetChooser;
+    private final JCheckBox autosaveBox;
     private final JComboBox<String> uiLanguageCombo;
     private final Color[] selectionColor;
     private final JCheckBox useTabsBox;
@@ -65,6 +66,8 @@ public class PreferencesDialog extends JDialog {
         buttonHighlightColor = new Color[]{prefs.getButtonHighlightColorObj()};
 
         stylesheetChooser = new StylesheetChooser(prefs.getPreviewStylesheet());
+        autosaveBox = new JCheckBox(Messages.get("dialog.prefs.autosave"), prefs.isAutosaveEnabled());
+        autosaveBox.setToolTipText(Messages.get("dialog.prefs.autosave.tooltip"));
 
         // Initialize UI language combo
         String[] uiLanguages = {"System Default", "English", "Español", "Français", "Deutsch", "Italiano", "日本語", "中文"};
@@ -257,6 +260,9 @@ public class PreferencesDialog extends JDialog {
 
         gbc.gridy = ++row; gbc.gridx = 0; gbc.gridwidth = 2; gbc.fill = GridBagConstraints.NONE;
         panel.add(styleChecksBox, gbc);
+
+        gbc.gridy = ++row; gbc.gridx = 0; gbc.gridwidth = 2; gbc.fill = GridBagConstraints.NONE;
+        panel.add(autosaveBox, gbc);
         gbc.gridwidth = 1;
 
         // Separator
@@ -315,6 +321,7 @@ public class PreferencesDialog extends JDialog {
         prefs.setTabSize((Integer) tabSizeSpinner.getValue());
         prefs.setButtonHighlightColor(buttonHighlightColor[0]);
         prefs.setPreviewStylesheet(stylesheetChooser.getPath());
+        prefs.setAutosaveEnabled(autosaveBox.isSelected());
         String selectedDisplayName = (String) spellCheckLanguageCombo.getSelectedItem();
         prefs.setSpellCheckLanguage(LanguageDownloader.getCodeForDisplayName(selectedDisplayName));
         prefs.setStyleChecks(styleChecksBox.isSelected());

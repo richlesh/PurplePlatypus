@@ -131,6 +131,9 @@ public class Preferences {
     /** Whether the AI chat pane is visible. */
     private boolean aiVisible = true;
 
+    /** Whether recovery copies of unsaved work and version snapshots of saved files are kept. */
+    private boolean autosaveEnabled = true;
+
     /** The user's own stylesheet (a file path) for the preview and HTML/PDF export; empty for none. */
     private String previewStylesheet = "";
 
@@ -251,6 +254,8 @@ public class Preferences {
     public void setMainDivider(int mainDivider) { this.mainDivider = mainDivider; }
     public boolean isPreviewVisible() { return previewVisible; }
     public void setPreviewVisible(boolean previewVisible) { this.previewVisible = previewVisible; }
+    public boolean isAutosaveEnabled() { return autosaveEnabled; }
+    public void setAutosaveEnabled(boolean autosaveEnabled) { this.autosaveEnabled = autosaveEnabled; }
     public String getPreviewStylesheet() { return previewStylesheet == null ? "" : previewStylesheet; }
     public void setPreviewStylesheet(String path) { this.previewStylesheet = path == null ? "" : path.trim(); }
 

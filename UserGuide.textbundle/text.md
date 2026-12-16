@@ -160,6 +160,20 @@ PurplePlatypus tracks unsaved changes (indicated by a modified window title). If
 
 The File menu -> Recents submenu shows your recently opened documents (up to 20). Selecting a recent file opens it, or brings its window to front if it's already open. You can clear the recents list from this menu.
 
+### Autosave and Version History
+
+PurplePlatypus protects your work in two ways. Both can be turned off with **Keep recovery copies and version history** in Settings.
+
+**Recovery after a crash.** While a document has unsaved changes, a recovery copy of it is written every 15 seconds. The copy is deleted when you save, reload, or close the document (including choosing *Don't Save*). If PurplePlatypus quits abnormally, the next launch shows **Recover Unsaved Changes** with the documents that were left:
+
+- **Restore Selected** — Opens each selected document in its own window with its unsaved changes, ready to Save. Documents that were saved before keep their file name, so Save writes back to the original file. A note on the entry tells you if the file on disk has changed since the copy was made.
+- **Discard All** — Deletes all the recovery copies.
+- **Later** — Keeps them for the next launch. Documents you leave unselected when restoring are also kept.
+
+**Version history.** Each time you save, a snapshot of the file is kept: the 50 most recent per file, and not repeated when nothing changed. The first time you save a file that already exists, what was on disk is kept as a version too. Choose **File -> Version History...** to see the versions of the open file, newest first. Select one to preview it, and click **Restore This Version** to put it in the editor. The restore is one change you can undo, and it doesn't save the file; the version that matches the editor's current text is marked.
+
+Snapshots of files that haven't been saved for 90 days are deleted at startup. Everything is stored in `~/.config/glowingcat/purpleplatypus/autosave/` (`recovery/` for crash recovery, `history/` for versions), readable only by your user account. Snapshots are kept on your computer only; they are not synchronized or uploaded.
+
 ### External Change Detection
 
 If another program modifies a file you have open, PurplePlatypus will detect the change when the window is activated and prompt you to **Reload** (load the external changes) or **Keep Current** (ignore the external changes).
@@ -1012,6 +1026,7 @@ Open Settings from PurplePlatypus menu -> Settings... (on all platforms).
 | Spaces for Tab | 4 |
 | Spell Check Language | English |
 | Enable style & grammar checks (picky mode) | Off |
+| Keep recovery copies and version history | On |
 
 ### Appearance
 
@@ -1167,6 +1182,7 @@ PurplePlatypus automatically saves and restores:
 | User dictionary | `~/.config/glowingcat/purpleplatypus/user-dictionary.txt` | Custom words added to spell checker |
 | Language packs | `~/.config/glowingcat/purpleplatypus/languages/` | Downloaded LanguageTool language JARs |
 | Emoji cache | `~/.config/glowingcat/purpleplatypus/emoji-cache/` | Emoji images downloaded for HTML export |
+| Autosave | `~/.config/glowingcat/purpleplatypus/autosave/` | Recovery copies of unsaved work and snapshots of saved versions |
 
 The `~/.config/glowingcat` folder and its settings files are readable only by your user account, because the AI settings can contain API keys. Settings files from older versions, stored directly in your home folder, are moved here automatically the first time the app runs.
 

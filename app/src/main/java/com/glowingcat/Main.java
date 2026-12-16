@@ -152,6 +152,13 @@ public class Main {
                 // Only create an empty window if not launched by double-clicking a document
                 new EditorWindow();
             }
+
+            // Offer to bring back work that was unsaved when the last session ended abnormally
+            if (prefs.isAutosaveEnabled()) {
+                AutosaveStore store = EditorWindow.autosaveStore();
+                store.submit(() -> store.pruneOldHistories(System.currentTimeMillis()));
+                AutosaveDialogs.offerRecovery(store);
+            }
         });
     }
 
