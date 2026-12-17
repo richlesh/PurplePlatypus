@@ -371,6 +371,94 @@ public class EditorWindow {
         retryActivation(w, ACTIVATION_RETRIES);
     }
 
+    /**
+     * Switches to another window from a Window menu command. On macOS, a window brought
+     * forward while the menu that ran the command is still closing can end up in front without
+     * becoming the key window: clicks and typing go nowhere until another window (Finder, a
+     * dialog) takes the key status and gives it back. So this waits for the menu to close,
+     * brings the window forward, and then opens and closes an invisible dialog on it, which
+     * hands the key status back to the window the same way closing the About dialog does.
+     */
+    private static void switchToWindow(EditorWindow w) {
+        pendingActivation = w;
+        javax.swing.Timer t = new javax.swing.Timer(MENU_CLOSE_DELAY_MS, e -> {
+            if (pendingActivation != w || !w.frame.isDisplayable()) return;
+            w.frame.setState(java.awt.Frame.NORMAL);
+            w.frame.toFront();
+            waitThenReclaimKey(w, ACTIVATION_RETRIES);
+        });
+        t.setRepeats(false);
+        t.start();
+    }
+
+    /** Time for a screen-menu-bar menu to finish closing before another window is raised. */
+    private static final int MENU_CLOSE_DELAY_MS = 120;
+
+    private static void waitThenReclaimKey(EditorWindow w, int triesLeft) {
+        javax.swing.Timer t = new javax.swing.Timer(ACTIVATION_RETRY_MS, e -> {
+            if (pendingActivation != w || !w.frame.isDisplayable()) return;
+            if (!w.frame.isActive() && triesLeft > 1) {
+                w.frame.toFront();
+                waitThenReclaimKey(w, triesLeft - 1);
+                return;
+            }
+            pendingActivation = null;
+            w.reclaimKeyWindow();
+        });
+        t.setRepeats(false);
+        t.start();
+    }
+
+    /**
+     * Opens and closes a tiny transparent dialog owned by this window. When it closes, the
+     * window becomes the key window again, then focus goes to the editor (or what had it).
+     */
+    private void reclaimKeyWindow() {
+        JDialog kick = new JDialog(frame, false);
+        kick.setUndecorated(true);
+        kick.setFocusableWindowState(true);
+        try {
+            kick.setBackground(new Color(0, 0, 0, 0));
+        } catch (UnsupportedOperationException ex) {
+            // translucency not supported; the dialog is 1x1 and closes at once anyway
+        }
+        kick.setSize(1, 1);
+        kick.setLocation(frame.getX() + frame.getWidth() / 2, frame.getY() + frame.getHeight() / 2);
+        kick.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowActivated(WindowEvent e) {
+                SwingUtilities.invokeLater(kick::dispose);
+            }
+
+            @Override
+            public void windowClosed(WindowEvent e) {
+                SwingUtilities.invokeLater(() -> {
+                    frame.toFront();
+                    refreshMenuBar();
+                    focusEditorOrRecent();
+                });
+            }
+        });
+        // If the dialog never becomes active, close it anyway
+        javax.swing.Timer giveUp = new javax.swing.Timer(500, e -> {
+            if (kick.isDisplayable()) kick.dispose();
+        });
+        giveUp.setRepeats(false);
+        giveUp.start();
+        kick.setVisible(true);
+    }
+
+    /** Focus to the component that last had it in this window if it is still showing, else the editor. */
+    private void focusEditorOrRecent() {
+        Component recent = frame.getMostRecentFocusOwner();
+        if (recent != null && recent.isShowing() && recent.isFocusable()
+                && SwingUtilities.getWindowAncestor(recent) == frame) {
+            recent.requestFocusInWindow();
+        } else {
+            editorPane.requestFocusInWindow();
+        }
+    }
+
     private static final int ACTIVATION_RETRIES = 10;
     private static final int ACTIVATION_RETRY_MS = 40;
 
@@ -977,7 +1065,7 @@ public class EditorWindow {
                     if (idx >= 0 && openInstances.size() > 1) {
                         int prev = (idx - 1 + openInstances.size()) % openInstances.size();
                         EditorWindow target = openInstances.get(prev);
-                        activateWindow(target);
+                        switchToWindow(target);
                     }
                 });
                 previousItem.setEnabled(openInstances.size() > 1);
@@ -991,7 +1079,7 @@ public class EditorWindow {
                     if (idx >= 0 && openInstances.size() > 1) {
                         int next = (idx + 1) % openInstances.size();
                         EditorWindow target = openInstances.get(next);
-                        activateWindow(target);
+                        switchToWindow(target);
                     }
                 });
                 nextItem.setEnabled(openInstances.size() > 1);
@@ -1009,7 +1097,7 @@ public class EditorWindow {
                         x += 30;
                         y += 30;
                     }
-                    activateWindow(EditorWindow.this);
+                    switchToWindow(EditorWindow.this);
                 });
                 cascadeItem.setEnabled(openInstances.size() > 1);
                 windowMenu.add(cascadeItem);
@@ -1048,7 +1136,7 @@ public class EditorWindow {
                     String title = instance.frame.getTitle();
                     JCheckBoxMenuItem windowItem = new JCheckBoxMenuItem(title);
                     windowItem.setSelected(instance == current);
-                    windowItem.addActionListener(ev -> activateWindow(instance));
+                    windowItem.addActionListener(ev -> switchToWindow(instance));
                     windowMenu.add(windowItem);
                 }
             }
