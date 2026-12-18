@@ -10,12 +10,20 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Coordinates live spell checking for an RSyntaxTextArea editor.
  * <p>
  * When enabled, listens for document changes, debounces them, then performs
  * spell checking on a background thread and applies highlights on the EDT.
+ * <p>
+ * Checking is incremental (see {@link IncrementalChecker}): each paragraph's result is
+ * remembered, so after an edit only the changed paragraphs are checked, and the paragraphs on
+ * screen are checked first. Checks run one at a time on a single thread (LanguageTool is not
+ * thread-safe); a new edit cancels the check in progress.
  */
 public class SpellCheckController {
 
@@ -31,6 +39,18 @@ public class SpellCheckController {
     private boolean enabled = false;
     private boolean contextMenuConfigured = false;
     private Runnable onLanguageReady;
+
+    /** Runs the checks, one at a time. */
+    private final ExecutorService checkThread = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "spell-check");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+    /** Bumped for each new check; a check that sees a newer number stops. */
+    private final AtomicInteger generation = new AtomicInteger();
+    /** Used only on {@link #checkThread}. */
+    private final IncrementalChecker incremental;
 
     /**
      * Creates a spell-check controller for the given text area.
@@ -55,6 +75,7 @@ public class SpellCheckController {
         this.service = new SpellCheckService(configDir, langCode);
         this.highlighter = new SpellCheckHighlighter(textArea);
         this.contextMenu = new SpellCheckContextMenu();
+        this.incremental = new IncrementalChecker(paragraph -> service.check(paragraph));
 
         // Debounce timer — fires once after user stops typing
         debounceTimer = new Timer(DEBOUNCE_MS, e -> runSpellCheck());
@@ -87,6 +108,7 @@ public class SpellCheckController {
         } else {
             textArea.getDocument().removeDocumentListener(docListener);
             debounceTimer.stop();
+            generation.incrementAndGet(); // stop a check in progress
             highlighter.clearHighlights();
         }
     }
@@ -104,6 +126,7 @@ public class SpellCheckController {
      */
     public void setLanguage(String langCode) {
         highlighter.clearHighlights();
+        forgetResults();
         service.setLanguage(langCode);
         if (enabled) {
             // Poll until the service is ready, then check and notify
@@ -138,6 +161,7 @@ public class SpellCheckController {
      */
     public void setStyleChecksEnabled(boolean enabled) {
         service.setStyleChecksEnabled(enabled);
+        forgetResults();
         if (enabled) {
             recheck();
         } else {
@@ -161,15 +185,24 @@ public class SpellCheckController {
      * Triggers an immediate re-check (e.g., after adding a word to the dictionary).
      */
     public void recheck() {
+        // A word may have been added to the dictionary: remembered results are out of date
+        forgetResults();
         if (enabled) {
             runSpellCheck();
         }
+    }
+
+    /** Drops the remembered paragraph results (on the check thread, after any check in progress). */
+    private void forgetResults() {
+        generation.incrementAndGet();
+        checkThread.execute(incremental::clear);
     }
 
     /** Stops all timers and removes listeners. Call when the editor window is disposed. */
     public void dispose() {
         setEnabled(false);
         debounceTimer.stop();
+        checkThread.shutdownNow();
     }
 
     private void scheduleCheck() {
@@ -185,31 +218,39 @@ public class SpellCheckController {
             return;
         }
 
-        String text = textArea.getText();
+        final String text = textArea.getText();
+        final int gen = generation.incrementAndGet();
+        // The part of the document on screen is checked first
+        java.awt.Rectangle visible = textArea.getVisibleRect();
+        int from = Math.max(0, textArea.viewToModel2D(new java.awt.Point(0, visible.y)));
+        int to = textArea.viewToModel2D(new java.awt.Point(visible.width, visible.y + visible.height));
+        final int visibleStart = from;
+        final int visibleEnd = to < 0 ? text.length() : to;
 
-        // Run the check on a background thread
-        SwingWorker<SpellCheckResult, Void> worker = new SwingWorker<>() {
-            @Override
-            protected SpellCheckResult doInBackground() {
+        checkThread.execute(() -> {
+            if (gen != generation.get()) return;
+            try {
                 List<int[]> skipRegions = MarkdownSpellFilter.computeSkipRegions(text);
-                List<SpellCheckService.SpellError> errors = service.check(text);
-                return new SpellCheckResult(errors, skipRegions);
-            }
-
-            @Override
-            protected void done() {
-                try {
-                    SpellCheckResult result = get();
-                    // Only apply if the text hasn't changed since we started
-                    if (enabled && text.equals(textArea.getText())) {
-                        highlighter.applyHighlights(result.errors(), result.skipRegions());
-                    }
-                } catch (Exception e) {
-                    // Cancelled or error — ignore
+                List<SpellCheckService.SpellError> errors = incremental.check(text, skipRegions,
+                        visibleStart, visibleEnd,
+                        partial -> SwingUtilities.invokeLater(
+                                () -> apply(gen, text, partial.errors(), skipRegions, partial.ranges())),
+                        () -> gen != generation.get());
+                if (errors != null) {
+                    SwingUtilities.invokeLater(() -> apply(gen, text, errors, skipRegions, null));
                 }
+            } catch (RuntimeException e) {
+                // A failed check leaves the current underlines in place
             }
-        };
-        worker.execute();
+        });
+    }
+
+    /** Shows results on the EDT, unless the text changed or a newer check started meanwhile. */
+    private void apply(int gen, String text, List<SpellCheckService.SpellError> errors,
+                       List<int[]> skipRegions, List<int[]> ranges) {
+        if (!enabled || gen != generation.get()) return;
+        if (!text.equals(textArea.getText())) return;
+        highlighter.applyHighlights(errors, skipRegions, ranges);
     }
 
     private void configurePopupMenu() {
@@ -220,9 +261,4 @@ public class SpellCheckController {
             contextMenuConfigured = true;
         }
     }
-
-    /** Internal record to pass results from background thread to EDT. */
-    private record SpellCheckResult(
-            List<SpellCheckService.SpellError> errors,
-            List<int[]> skipRegions) {}
 }
