@@ -6,7 +6,7 @@
 
 # PurplePlatypus User Guide
 
-**Version 1.22.4**
+**Version 1.22.5**
 
 PurplePlatypus is a lightweight desktop Markdown editor with a live preview pane, an AI writing assistant, and live spell checking. It runs on macOS, Windows, and Linux.
 
@@ -111,7 +111,7 @@ Click the sidebar button at the left end of the toolbar to show the document's h
 
 - **Go to a heading** — Click it. The editor scrolls to the heading and takes focus, and the preview follows if synchronized scrolling is on. With the keyboard, use the arrow keys to move through the tree and Return to jump and return to the editor.
 - **Follow the caret** — The heading whose section contains the caret is highlighted as you type and move around.
-- **Collapse and expand** — Use the arrows next to headings that have subsections. Collapsed headings stay collapsed while you edit.
+- **Collapse and expand** — Use the arrows next to headings that have subsections. Option-click (Alt-click on Windows and Linux) an arrow to open or close that heading and every heading under it: a closed heading opens with all its subheadings, an open one closes them all. Collapsed headings stay collapsed while you edit.
 - **Move a section** — Drag a heading to a new place in the tree. A thin line shows where it will land. The whole section moves with it: the text below the heading up to the next heading of the same or a higher level, including its subsections.
 
 When you drop a section, its heading levels change to fit its new neighbours:

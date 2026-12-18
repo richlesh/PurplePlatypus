@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.glowingcat</groupId>
         <artifactId>PurplePlatypus-parent</artifactId>
-        <version>1.22.4</version>
+        <version>1.22.5</version>
     </parent>
 
     <artifactId>PurplePlatypus</artifactId>

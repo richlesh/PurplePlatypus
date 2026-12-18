@@ -160,4 +160,112 @@ public class OutlineTest {
             assertEquals(6, panel.headings().size());
         });
     }
+
+    private static javax.swing.tree.TreePath pathOf(javax.swing.JTree tree, String title) {
+        for (int r = 0; r < 1000; r++) {
+            javax.swing.tree.TreePath p = tree.getPathForRow(r);
+            if (p == null) break;
+            Object o = ((javax.swing.tree.DefaultMutableTreeNode) p.getLastPathComponent()).getUserObject();
+            if (o.toString().equals(title)) return p;
+        }
+        return null;
+    }
+
+    private static OutlinePanel panelFor(String md) {
+        OutlinePanel panel = new OutlinePanel(new OutlinePanel.Listener() {
+            public void goTo(int line, boolean focusEditor) {}
+            public boolean move(int srcLine, int parentLine, int childIndex) { return false; }
+        });
+        panel.setText(md);
+        return panel;
+    }
+
+    private static final String NESTED = "# Title\n## A\n### A1\n#### A1a\n### A2\n#### A2a\n## B\n### B1\n";
+
+    @Test
+    public void collapsingASubtreeClosesEveryHeadingUnderIt() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            OutlinePanel panel = panelFor(NESTED);
+            javax.swing.JTree tree = panel.tree();
+            javax.swing.tree.TreePath a = pathOf(tree, "A");
+            javax.swing.tree.TreePath a1 = pathOf(tree, "A1");
+            javax.swing.tree.TreePath a2 = pathOf(tree, "A2");
+            assertTrue(tree.isExpanded(a1));
+            panel.setSubtreeExpanded(a, false);
+            assertFalse(tree.isExpanded(a));
+            assertFalse(tree.isExpanded(a1));
+            assertFalse(tree.isExpanded(a2));
+            assertTrue(tree.isExpanded(pathOf(tree, "B")));   // siblings are untouched
+
+            // A plain click opens A again with its subheadings still closed
+            tree.expandPath(a);
+            assertTrue(tree.isExpanded(a));
+            assertFalse(tree.isExpanded(a1));
+
+            // Expanding the subtree opens them all
+            panel.setSubtreeExpanded(a, true);
+            assertTrue(tree.isExpanded(a1));
+            assertTrue(tree.isExpanded(a2));
+        });
+    }
+
+    @Test
+    public void subtreeStateSurvivesARebuild() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            OutlinePanel panel = panelFor(NESTED);
+            javax.swing.JTree tree = panel.tree();
+            panel.setSubtreeExpanded(pathOf(tree, "A"), false);
+            tree.expandPath(pathOf(tree, "A"));
+            panel.setText(NESTED + "more text\n");          // an edit rebuilds the tree
+            assertTrue(tree.isExpanded(pathOf(tree, "A")));
+            assertFalse(tree.isExpanded(pathOf(tree, "A1")));
+        });
+    }
+
+    @Test
+    public void optionClickOnTheArrowTogglesTheWholeSubtree() throws Exception {
+        OutlinePanel[] panel = new OutlinePanel[1];
+        javax.swing.JFrame[] frame = new javax.swing.JFrame[1];
+        javax.swing.tree.TreePath[] a = new javax.swing.tree.TreePath[1];
+        java.awt.Point[] arrow = new java.awt.Point[1];
+        SwingUtilities.invokeAndWait(() -> {
+            panel[0] = panelFor(NESTED);
+            frame[0] = new javax.swing.JFrame();
+            frame[0].add(panel[0]);
+            frame[0].setSize(300, 400);
+            frame[0].validate();
+            javax.swing.JTree tree = panel[0].tree();
+            a[0] = pathOf(tree, "A");
+            java.awt.Rectangle r = tree.getPathBounds(a[0]);
+            arrow[0] = new java.awt.Point(r.x - 8, r.y + r.height / 2);
+            assertEquals(a[0], panel[0].arrowPathAt(arrow[0].x, arrow[0].y));
+            assertNull(panel[0].arrowPathAt(r.x + 5, arrow[0].y));                 // on the text
+            java.awt.Rectangle leaf = tree.getPathBounds(pathOf(tree, "A1a"));
+            assertNull(panel[0].arrowPathAt(leaf.x - 8, leaf.y + 2));               // a leaf has no arrow
+        });
+        try {
+            for (boolean expectExpanded : new boolean[] {false, true}) {
+                SwingUtilities.invokeAndWait(() -> {
+                    javax.swing.JTree tree = panel[0].tree();
+                    tree.dispatchEvent(new java.awt.event.MouseEvent(tree, java.awt.event.MouseEvent.MOUSE_PRESSED,
+                            System.currentTimeMillis(), java.awt.event.InputEvent.ALT_DOWN_MASK
+                                    | java.awt.event.InputEvent.BUTTON1_DOWN_MASK, arrow[0].x, arrow[0].y, 1, false,
+                            java.awt.event.MouseEvent.BUTTON1));
+                });
+                SwingUtilities.invokeAndWait(() -> {}); // the subtree follows the tree's own toggle
+                SwingUtilities.invokeAndWait(() -> {
+                    javax.swing.JTree tree = panel[0].tree();
+                    assertEquals(expectExpanded, tree.isExpanded(a[0]));
+                    javax.swing.tree.DefaultMutableTreeNode n =
+                            (javax.swing.tree.DefaultMutableTreeNode) a[0].getLastPathComponent();
+                    for (int i = 0; i < n.getChildCount(); i++) {
+                        javax.swing.tree.DefaultMutableTreeNode c = (javax.swing.tree.DefaultMutableTreeNode) n.getChildAt(i);
+                        if (!c.isLeaf()) assertEquals(expectExpanded, tree.isExpanded(new javax.swing.tree.TreePath(c.getPath())));
+                    }
+                });
+            }
+        } finally {
+            SwingUtilities.invokeAndWait(() -> frame[0].dispose());
+        }
+    }
 }

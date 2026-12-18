@@ -73,6 +73,18 @@ final class OutlinePanel extends JPanel {
 
         tree.addMouseListener(new MouseAdapter() {
             @Override
+            public void mousePressed(MouseEvent e) {
+                // Option/Alt-click on a heading's arrow opens or closes everything under it,
+                // whichever the plain click would have done to the heading itself
+                if (!SwingUtilities.isLeftMouseButton(e) || !e.isAltDown()) return;
+                TreePath path = arrowPathAt(e.getX(), e.getY());
+                if (path == null) return;
+                boolean open = !tree.isExpanded(path);
+                // After the tree's own toggle of the heading (if it made one)
+                SwingUtilities.invokeLater(() -> setSubtreeExpanded(path, open));
+            }
+
+            @Override
             public void mouseClicked(MouseEvent e) {
                 if (!SwingUtilities.isLeftMouseButton(e)) return;
                 TreePath path = tree.getPathForLocation(e.getX(), e.getY());
@@ -141,6 +153,41 @@ final class OutlinePanel extends JPanel {
         Object o = ((DefaultMutableTreeNode) path.getLastPathComponent()).getUserObject();
         if (o instanceof OutlineParser.Heading h && !h.isRoot()) listener.goTo(h.line, focusEditor);
     }
+
+    /** The heading whose expand/collapse arrow is at (x, y), or null if the point isn't on an arrow. */
+    TreePath arrowPathAt(int x, int y) {
+        TreePath path = tree.getClosestPathForLocation(x, y);
+        if (path == null || tree.getModel().isLeaf(path.getLastPathComponent())) return null;
+        java.awt.Rectangle row = tree.getPathBounds(path);
+        if (row == null || y < row.y || y >= row.y + row.height) return null;
+        // The arrow is drawn in the indent to the left of the heading's text
+        return x < row.x ? path : null;
+    }
+
+    /**
+     * Opens ({@code expanded} true) or closes the heading at {@code path} and every heading
+     * under it. Closed subheadings stay closed when the heading is opened again by a plain click.
+     */
+    void setSubtreeExpanded(TreePath path, boolean expanded) {
+        DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
+        if (expanded) {
+            java.util.Enumeration<javax.swing.tree.TreeNode> all = node.preorderEnumeration();
+            while (all.hasMoreElements()) {
+                DefaultMutableTreeNode n = (DefaultMutableTreeNode) all.nextElement();
+                if (!n.isLeaf()) tree.expandPath(new TreePath(n.getPath()));
+            }
+        } else {
+            // Deepest first, so each collapse is of a heading that is still listed
+            java.util.Enumeration<javax.swing.tree.TreeNode> all = node.postorderEnumeration();
+            while (all.hasMoreElements()) {
+                DefaultMutableTreeNode n = (DefaultMutableTreeNode) all.nextElement();
+                if (!n.isLeaf()) tree.collapsePath(new TreePath(n.getPath()));
+            }
+        }
+    }
+
+    /** The tree, for tests. */
+    JTree tree() { return tree; }
 
     private void remember(TreePath path, boolean isCollapsed) {
         if (updating) return;
