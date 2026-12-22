@@ -6,7 +6,7 @@
 
 # PurplePlatypus User Guide
 
-**Version 1.22.5**
+**Version 1.22.6**
 
 PurplePlatypus is a lightweight desktop Markdown editor with a live preview pane, an AI writing assistant, and live spell checking. It runs on macOS, Windows, and Linux.
 
@@ -35,7 +35,7 @@ PurplePlatypus is a lightweight desktop Markdown editor with a live preview pane
 - [Platform Support](#platform-support)
 - [Supported Languages (UI)](#supported-languages-ui)
 - [Troubleshooting](#troubleshooting)
-- [License Key](#license-key)
+- [Obtaining a License and Entering It in the License Dialog](#obtaining-a-license-and-entering-it-in-the-license-dialog)
 - [License](#license)
 
 </div>
@@ -129,6 +129,9 @@ Some details:
 - One Undo (⌘Z / Ctrl+Z) reverses the whole move, including the level changes.
 - Headings inside fenced code blocks and YAML front matter are not listed.
 
+![Outline sidebar listing the headings of demo/demo.md next to the editor and preview](assets/outline_sidebar.png)
+
+
 ---
 
 ## File Menu Items
@@ -173,6 +176,9 @@ PurplePlatypus protects your work in two ways. Both can be turned off with **Kee
 **Version history.** Each time you save, a snapshot of the file is kept: the 50 most recent per file, and not repeated when nothing changed. The first time you save a file that already exists, what was on disk is kept as a version too. Choose **File -> Version History...** to see the versions of the open file, newest first. Select one to preview it, and click **Restore This Version** to put it in the editor. The restore is one change you can undo, and it doesn't save the file; the version that matches the editor's current text is marked.
 
 Snapshots of files that haven't been saved for 90 days are deleted at startup. Everything is stored in `~/.config/glowingcat/purpleplatypus/autosave/` (`recovery/` for crash recovery, `history/` for versions), readable only by your user account. Snapshots are kept on your computer only; they are not synchronized or uploaded.
+
+![Version History dialog listing saved versions of a document, with a preview of the selected version](assets/version_history.png)
+
 
 ### External Change Detection
 
@@ -221,6 +227,9 @@ Details:
 - Opening the outline, Go to Line, or a search that finds text inside a folded section unfolds it.
 - Headings inside fenced code blocks and YAML front matter don't fold. Fold state is kept while you edit; it is not saved with the document.
 - Line numbers skip the hidden lines, and folding doesn't change the file or the preview.
+
+![Folded sections in the editor, shown with arrows in the gutter](assets/folded_sections.png)
+
 
 ### Line Ending Conversion
 
@@ -305,7 +314,7 @@ Edit menu -> Count... shows the number of lines, words, code points, and bytes i
 
 ### Improve Writing (AI)
 
-Edit menu -> Improve Writing (AI) (⌥⌘I / Ctrl+Alt+I) sends the selected text, or the whole document if nothing is selected, to the AI assistant to fix grammar, spelling, clarity, and flow while keeping its meaning and Markdown structure. With a selection, the AI is sent only that text, never the rest of the document, and only the selection is replaced. The result comes back as a reviewable change in the AI chat panel; see [Document Changes](#document-changes).
+Edit menu -> Improve Writing (AI) (⌥⌘I / Ctrl+Alt+I) sends the selected text, or the whole document if nothing is selected, to the AI assistant to fix grammar, spelling, clarity, and flow while keeping its meaning and Markdown structure. With a selection, the AI is sent only that text, never the rest of the document, and only the selection is replaced. The result comes back as a reviewable change in the AI chat panel; see [Changing Your Document](#changing-your-document).
 
 ### HTML Encode
 
@@ -366,9 +375,13 @@ Some details:
 
 - Word's and Google Docs' own markup is cleaned up. This includes Word's bulleted and numbered paragraphs, which are real lists in the result, and Google Docs' bold and italic that are set by style instead of tags.
 - Images that only exist on your computer as temporary files, which is what Word and some browsers give you, can't be linked. They are left out, keeping their alt text if they have any.
-- Text with no formatting pastes as plain text, so a sentence copied from a styled web page doesn't pick up stray backslashes. Code copied from an editor or IDE also pastes as it is, without a code fence.
+- Text with no formatting pastes as plain text, so a sentence copied from a styled web page doesn't pick up stray backslashes. Code copied from an editor or IDE, including from PurplePlatypus's own editor, also pastes as it is, without a code fence.
+- Angle brackets in pasted text (`<` and `>`) are left unescaped unless Markdown needs a backslash: before a `<` that could start an HTML tag or autolink, and before a `>` at the start of a line. Code blocks are never changed.
 - To paste only the plain text, use Edit -> **Paste as Plain Text** (⇧⌘V / Ctrl+Shift+V).
 - One Undo removes the whole paste.
+
+![Formatted text pasted into a new window, converted to Markdown in the editor and rendered in the preview](assets/paste_rich_text.png)
+
 
 ---
 
@@ -656,7 +669,7 @@ PurplePlatypus uses CommonMark with the following extensions:
 
 - **Web links** open in your default browser.
 - **Links to headings** (`[Section](#section)`) move both the editor and the preview to that heading. Following one turns off synchronized scrolling; use Search menu -> [Go Back](#go-back) to return.
-- **Links to other documents** such as `[text](other.md)` or `[text](docs/other.md#section)` open that document and jump to the heading. Links to other kinds of local files open them in the system's default app.
+- **Links to other documents** such as `[text](other.md)` or `[text](docs/other.md#section)` open that document and jump to the heading. If the document is already open in a window, that window comes to the front with its editor focused instead of opening a second copy. Links to other kinds of local files open them in the system's default app.
 
 ### Synchronized Scrolling
 
@@ -670,134 +683,200 @@ For large files, preview updates are debounced (500ms delay after you stop typin
 
 ## AI Writing Assistant
 
-The AI chat panel provides an LLM-powered writing assistant directly in the editor.
+PurplePlatypus includes an AI chat panel. You connect it to a large language model (LLM) service of your choice, and it can read your current document, suggest changes you can review, search the web, and work with files in a folder you choose. PurplePlatypus does not include an AI service of its own: you supply an account and an API key with a vendor (or run a local model with Ollama).
 
-### Using the AI Assistant
+### Opening the Chat Panel
 
-1. Toggle the AI panel using the **AI** toolbar button.
-2. Type a request in the input area at the bottom of the panel.
-3. Press Enter or click Send.
+Show or hide the chat panel with the **AI** toolbar button or **Help -> AI Assistant**. The panel sits at the right edge of the window and has three parts:
 
-The AI has access to your current document and can help with:
+- The **conversation** at the top.
+- The **input box** at the bottom, with **Send** and **Clear** buttons.
+- A **status area** under the input box that shows how much text is being sent and the folder the AI may use.
 
-- Drafting new content (paragraphs, sections, lists, tables)
-- Improving existing text (grammar, clarity, tone, structure)
-- Adding markdown formatting and suggesting document organization
-- Generating tables from descriptions
-- Technical writing, blog posts, documentation, and READMEs
+![AI Assistant panel with the message box, Send and Clear buttons](assets/aichat_panel.png)
 
-### Document Changes
+### Setting Up a Vendor and API Key
 
-When the AI suggests changes to your document, you'll see **Allow** and **Reject** buttons:
+Open **Help -> AI Settings...** (on Windows and Linux it is also in the **PurplePlatypus** menu). The **AI Settings** dialog has an **LLM Connection** section:
 
-- **Allow** — Applies the changes to your document
-- **Reject** — Discards the suggestion
+| Field | What to enter |
+|-------|---------------|
+| **Vendor** | The company or service that provides the model. |
+| **Model** | The model to use. After you pick a vendor and enter an API key, the list is filled in from the vendor automatically. You can also type a model name. |
+| **API Key** | The secret key from your vendor account. It is shown as dots. |
+| **Endpoint** | Shown only for the **Generic OpenAI API** vendor. The base URL of an OpenAI-compatible server, for example `http://myserver:8000/v1`. |
+| **Get API key...** | A link that opens the vendor's page for creating a key. Not shown for Generic and Generic OpenAI API. |
+| **Configure...** | Shown only for the **Generic** vendor. Opens the YAML editor described under [Generic (YAML) Vendor](#generic-yaml-vendor). |
 
-For large documents, the AI uses efficient unified diffs instead of full replacements, reducing token usage and response time. Each change is previewed in its own block showing the resulting text, with added lines in bold so the actual changes stand out.
+Steps:
+
+1. Choose a **Vendor**. Changing the vendor clears the API Key field and the model list.
+2. Click **Get API key...** if you need a key, sign in at the vendor's site, create a key, and copy it.
+3. Paste the key into **API Key**. Half a second after you stop typing, PurplePlatypus asks the vendor for its list of models and fills in **Model**.
+4. Choose a **Model** and click **OK**.
+
+![AI Settings dialog](assets/AISettingsDialog.png){width=50%}
+
+The model list is only fetched when an API key is present. The exceptions are **Ollama** and **Generic OpenAI API**, which are fetched without a key. If the list stays empty, check the key, the endpoint, and your network connection; you can still type a model name into the **Model** field by hand.
+
+Clicking **OK** saves your settings and the next message you send uses the new vendor, model, and key. **Cancel** discards the changes.
+
+### Supported Vendors
+
+| Vendor | How it connects | Notes |
+|--------|-----------------|-------|
+| Alibaba | OpenAI-compatible | |
+| Amazon Bedrock | OpenAI-compatible | |
+| Anthropic | Native Anthropic API | |
+| Cerebras | OpenAI-compatible | |
+| DeepSeek | OpenAI-compatible | |
+| Generic | YAML-configured | For custom or corporate APIs. See below. |
+| Generic OpenAI API | OpenAI-compatible, custom endpoint | Enter the **Endpoint**. |
+| Google | OpenAI-compatible | |
+| Groq | OpenAI-compatible | |
+| IBM watsonx | OpenAI-compatible | |
+| Meta | OpenAI-compatible | |
+| Microsoft Azure | OpenAI-compatible | The built-in address contains the placeholder `YOUR_RESOURCE_NAME`. Use **Generic** or **Generic OpenAI API** with your own resource address. |
+| Mistral | OpenAI-compatible | |
+| Moonshot AI | OpenAI-compatible | |
+| Ollama (local) | OpenAI-compatible | Talks to `http://localhost:11434/v1`. Runs models on your own computer; no API key is needed. |
+| OpenAI | OpenAI-compatible | |
+| Perplexity | OpenAI-compatible | |
+| xAI | OpenAI-compatible | |
+
+The default vendor and model for a new installation are **OpenAI** and `gpt-4o`.
+
+### Using a Local Model with Ollama
+
+1. Install and start [Ollama](https://ollama.com) and download a model (for example `ollama pull qwen3`).
+2. In **AI Settings...**, choose **Ollama (local)**. Leave **API Key** empty.
+3. Choose one of your installed models in **Model**.
+
+Models that do not support tool calls (for example some small models) answer without web search, files, or commands.
+
+### Generic (YAML) Vendor
+
+Choose **Generic** and click **Configure...** to open the **Generic Vendor Configuration** window, a text editor holding a YAML description of your service's HTTP API. Use it for custom, corporate, or non-OpenAI APIs.
+
+- **URI, Method, Headers, Body** describe the request. Variables you can use are `${AUTH_TOKEN}` (your API key, or the token fetched by the optional `Auth` section), `${MODEL}`, `${PROMPT}` (the current message), `${MESSAGES}` (the whole conversation as a JSON list), `${MESSAGES_NO_SYSTEM}`, `${SYSTEM_PROMPT}`, and `${GUID}` (a conversation ID that is renewed when you click **Clear**).
+- **ConversationMode** is `single-shot` (the server keeps the history; only the current prompt is sent with the GUID) or `multi-turn` (the whole history is sent each time).
+- **Response: ContentPath** says where the answer is in the reply, for example `choices[0].message.content`.
+- **Models** describes how to list models. **Embedding** optionally names an embedding endpoint.
+- **Auth** optionally exchanges your API key for a temporary access token (OAuth or IBM IAM style) and caches it until it expires.
+- **TrustStore** optionally names a certificate store for corporate proxies or self-signed certificates.
+
+Click **OK** to save, **Cancel** to discard, or **Reset to Defaults** to restore the template. The configuration is stored in `~/.config/glowingcat/generic.yml`. The first time the chat panel runs, it also copies example configurations for Amazon Bedrock, Anthropic, IBM watsonx, Microsoft Azure, and OpenAI into a folder named **AI Config Examples** on your Desktop (if you have a Desktop folder and the folder does not already exist).
+
+With the Generic vendor the AI answers in plain chat only; the agent tools listed below are not used.
+
+### Web Search (Optional)
+
+The AI can search the web only after you set up a search provider. In **AI Settings...** under **Web Search**:
+
+1. Choose a **Provider**: **Brave Search** or **Tavily**.
+2. Click **Get API key...** to open the provider's key page, then paste the key into **API Key**.
+
+Until a key is entered, web search is off for the AI. Each provider keeps its own key.
+
+### Appearance
+
+The **Appearance** section of the dialog controls **Font** and **Size** for the conversation, **Code Font** and **Code Size** for code blocks, and the colors of the **User Bubble** and **AI Bubble** with their **Text** colors. Click a color swatch to open a color chooser. The chat colors are saved with the AI settings, not with PurplePlatypus's own Settings.
+
+### Talking to the AI
+
+Type in the input box and press **Enter** to send. Press **Shift+Enter** to start a new line. **Clear** erases the conversation (and starts a new conversation ID for Generic vendors). While the AI is working, a **Thinking...** indicator with a cancel button (✕) appears; click it to stop the request.
+
+Each message you send also carries, for that one request only:
+
+- The current date and time.
+- The current document's path and text (see [Limits](#limits)).
+
+The conversation history keeps only your own words and the AI's answers, not this extra context.
+
+Responses are formatted for reading:
+
+- Markdown, including headings, lists, tables, task lists, strikethrough, and links.
+- Syntax-highlighted code blocks. Blocks longer than 15 lines start collapsed, with a **Show** / **Hide** control.
+- Math written between `$...$`, `$$...$$`, `\(...\)` or `\[...\]`, rendered with MathJax.
+- Mermaid diagrams written in a code block labeled `mermaid`.
+- Emoji shortcodes such as `:tada:`, subscript `~x~`, superscript `^x^`, and GitHub-style callouts such as `> [!NOTE]`.
+- A **copy** button on each answer that copies the raw Markdown. Code blocks have their own copy button.
+- Images and diagrams can be opened in a lightbox viewer.
+- Light and dark themes follow the app's theme. Right-click an image or diagram to open it in the lightbox.
+
+Select text in the conversation and use Edit -> Copy (**Cmd+C** / **Ctrl+C**) to copy it. If the chat view cannot start its embedded browser component, a basic text view is used instead and code blocks have no highlighting, copy buttons, or Show/Hide.
+
+The AI's replies and the chat panel follow PurplePlatypus's display language (English, German, French, Italian, Japanese, Spanish, or Chinese; see [Supported Languages (UI)](#supported-languages-ui)).
+
+### Changing Your Document
+
+The AI can propose edits to the open document in two ways.
+
+- **Reviewable changes.** For most edits the AI returns a unified diff. The chat shows each changed region as a preview (added lines are marked, with counts such as *Change 1 (+3/-1)*) and **Accept** and **Reject** buttons. **Accept** applies the changes to the document; **Reject** discards them. If a diff cannot be applied cleanly, you see a **Diff Error** message; ask the AI to regenerate the changes.
+- **Full replacement.** When the AI answers with a complete new version of the text, it is applied to the document immediately, with no Accept/Reject step, and the chat shows the AI's explanation (or "Updated the source code."). Use **Edit -> Undo** to go back.
+
+![Proposed change with Accept and Reject – suggested file: assets/aichat_accept_reject.png](assets/aichat_accept_reject.png)
 
 ### Agent Tools
 
-The AI can use tools to answer a request:
+When the vendor and model support tool calls (OpenAI-compatible vendors and Anthropic), the AI can use these tools. Each call appears in the chat as a card showing what was requested and the result.
 
-- **Web search and web pages** — Search the web and read a page's text. Web search needs an API key for Brave Search or Tavily; see [Configuration](#configuration).
-- **Files** — List, read, and write files in the working folder.
-- **Shell commands** — Run a command in the working folder (with a 120-second time limit).
+| Tool | What it does | Asks first? |
+|------|--------------|-------------|
+| Web search | Searches the web with Brave Search or Tavily (needs a key). Returns titles, links, and snippets. | No |
+| Web fetch | Downloads an `http` or `https` page and returns its text (first 30,000 characters). | No |
+| List directory | Lists files and folders in the working folder (up to 500 entries). | No |
+| Read file | Reads a text file in the working folder (first 60,000 characters). | No |
+| Write file | Creates or overwrites a text file in the working folder. | **Yes** |
+| Run command | Runs a shell command in the working folder, with a 120-second time limit. Output is cut at 20,000 characters. | **Yes** |
 
-Searching, reading pages, and listing or reading files happen without asking. Writing a file or running a command always asks first, with three buttons:
+When approval is needed, the card offers three buttons:
 
-- **Allow** (green) — Allow this one call
-- **Always** (blue) — Allow this tool for the rest of the session
-- **Deny** (red) — Refuse the call
+- **Allow** - allow this one call.
+- **Always** - allow this tool for the rest of the current session.
+- **Deny** - refuse the call. The AI is told it was denied.
 
-Each tool call appears in the chat as a card showing what was asked and the result.
+![Tool approval card – suggested file: assets/aichat_tool_card.png](assets/aichat_tool_card.png)
 
-The status area at the bottom of the AI chat panel shows the **working folder** the tools are limited to. It starts as the open document's folder; click **Set Directory...** to choose another one for the session. Paths outside it are refused, including through `..` or symbolic links. The folders `~/.config/glowingcat`, `~/.ssh`, `~/.aws`, `~/.gnupg`, and keychains are always refused.
+**Working folder.** File tools and commands work only inside one folder, shown in the status area as **Folder: ...**. It starts as the folder of the open document. If nothing is saved yet it shows *Folder: none (save the document or click Set Directory)*. Click **Set Directory...** to choose another folder; that choice lasts for the session. Paths that lead outside the folder, including through `..` or symbolic links, are refused. These locations are always refused: `~/.config/glowingcat`, `~/.ssh`, `~/.aws`, `~/.gnupg`, and `~/Library/Keychains`. If no folder is available, the file tools and commands are unavailable, but web fetch still works.
 
-Tools work with OpenAI-compatible vendors (including Ollama models that support tools, such as `gpt-oss` and `qwen3`) and Anthropic. With the Generic (YAML) vendor, or a model without tool support, the AI answers without tools. A single request stops after 25 tool rounds.
+A single request stops after 25 rounds of tool calls ("Stopped after 25 tool steps without a final answer."). If the model rejects tool calls, the chat shows "This model doesn't support tools, so it is answering without web search, files or commands." and later requests skip tools.
 
-### AI Chat Features
+### Limits
 
-- Full Markdown rendering in responses (tables, code blocks, math, links)
-- Syntax-highlighted code blocks
-- Mermaid diagram rendering
-- Copy button on each response to copy raw Markdown to clipboard
-- Long code blocks can be collapsed and expanded
-- Right-click an image or diagram to open it in the lightbox
-- Light and dark theme support
+- The status line shows `Document: N bytes` and `System: N bytes  RAG: N bytes`, so you can see how much is being sent. When a document is over 20,000 characters it shows `(truncated to 20,000 for LLM)`. In PurplePlatypus the text really is shortened: see [PurplePlatypus Specifics](#purpleplatypus-specifics).
+- The Anthropic client asks for up to 128,000 output tokens.
+- Tool limits are listed in the table above.
+- You are responsible for any usage charges from your vendor. A long conversation is resent each turn, so costs grow as the conversation does; use **Clear** to start fresh.
 
-### Configuration
+### Privacy and What Is Sent
 
-Configure the AI assistant using the **AI Settings...** menu item, in the Help menu (and also in the PurplePlatypus menu on Windows and Linux):
+- Your messages, the current document text, any extra context from the app, and your conversation are sent to the vendor you selected (or to your own server for Ollama and custom endpoints). Check your vendor's privacy and retention terms before sending confidential material.
+- The **Web fetch** tool contacts whatever site the AI asks for, and **Web search** sends the search text to Brave Search or Tavily.
+- API keys are stored in `~/.config/glowingcat/ai-settings.json`. The folder and the files in it are readable only by your user account (on systems that support file permissions), and the AI's file tools can never read that folder. The keys are stored as plain text, so do not copy or share the file.
+- For troubleshooting, the app writes the most recent system prompt, request, and response as plain-text files named `glowingcat-ai-system-prompt.md`, `glowingcat-ai-prompt.md`, and `glowingcat-ai-response.md` in `~/.config/glowingcat`. They stay on your computer, can contain your document text, and are overwritten by the next request.
+- If you use a corporate or self-hosted model, the Generic vendor lets you send data only to your own server.
 
-- **Vendor** — Choose your LLM provider
-- **Model** — Select the model to use (models are automatically fetched if a valid API key is entered)
-- **API Key** — Enter your API key.  Click the "Get API Key..." link to be directed to the vendor's website to apply for an API key.
-- **Endpoint** — (For Generic OpenAI API vendor) Enter a custom endpoint URL
-- **Font** — Customize the AI chat panel font family and size
-- **Code Font** — Customize the font for code blocks in AI responses
-- **Chat Colors** — Customize the background and text colors for user and AI bubbles
-- **Web Search** — Choose Brave Search or Tavily and enter its API key, or click **Get API key...** to get one. Web search stays off until a key is entered.
+### Troubleshooting AI Chat
 
-<div style="text-align: center;">
+| Symptom | What to try |
+|---------|-------------|
+| Model list is empty | Check the API key and, for Generic OpenAI API, the Endpoint. Check that you are online. You can type a model name by hand. |
+| *Error (...)* shown in the chat | The vendor rejected the request. The message includes the error type and text, for example an invalid key, an unknown model, or an exhausted quota. |
+| *Failed to apply diff* | Ask the AI to regenerate the change. |
+| Code blocks have no colors or buttons | The embedded browser component could not start, so the basic renderer is in use. The console shows the reason. |
+| The AI cannot search the web | Choose a provider and enter its API key under **Web Search** in AI Settings. |
+| The AI cannot read or write files | Save the document or click **Set Directory...** to choose a working folder, and check that the model supports tool calls. |
 
-![AI Settings Dialog](assets/AISettingsDialog.png){width=50%}
+### PurplePlatypus Specifics
 
-</div>
-
-### Supported LLM Vendors
-
-| Vendor | Client Type |
-|--------|-------------|
-| Alibaba | OpenAI-compatible |
-| Amazon Bedrock | OpenAI-compatible |
-| Anthropic | Native Anthropic |
-| Cerebras | OpenAI-compatible |
-| DeepSeek | OpenAI-compatible |
-| Generic | YAML-configured |
-| Generic OpenAI API | OpenAI-compatible (custom endpoint) |
-| Google | OpenAI-compatible |
-| Groq | OpenAI-compatible |
-| IBM watsonx | OpenAI-compatible |
-| Meta | OpenAI-compatible |
-| Microsoft Azure | OpenAI-compatible |
-| Mistral | OpenAI-compatible |
-| Moonshot AI | OpenAI-compatible |
-| Ollama (local) | OpenAI-compatible |
-| OpenAI | OpenAI-compatible |
-| Perplexity | OpenAI-compatible |
-| xAI | OpenAI-compatible |
-
-### Generic LLM Vendor
-
-For custom or corporate APIs, select the **Generic** vendor and use **Configure...** to define a YAML configuration file (`~/.config/glowingcat/generic.yml`).
-
-The Generic vendor supports:
-
-- **Custom endpoints** — Any REST API URL with variable substitution
-- **Authentication** — Bearer tokens, Basic auth, API keys, or OAuth/IAM token exchange
-- **Token exchange** — Automatic access token fetching and caching (supports IBM IAM, OAuth2, etc.)
-- **Conversation modes** — Single-shot (server-side history) or multi-turn (full history sent)
-- **Response parsing** — JSONPath-like expressions to extract content from any response format
-- **Model discovery** — Configurable models endpoint
-- **Custom TLS certificates** — TrustStore configuration for corporate proxy/self-signed certificates
-
-#### Configuration Variables
-
-| Variable | Description |
-|----------|-------------|
-| `${AUTH_TOKEN}` | API key from Settings (or exchanged token) |
-| `${MODEL}` | Selected model name |
-| `${PROMPT}` | Current user message (JSON-escaped) |
-| `${MESSAGES}` | Full conversation history as JSON array |
-| `${MESSAGES_NO_SYSTEM}` | Conversation history excluding system messages |
-| `${SYSTEM_PROMPT}` | System prompt content (JSON-escaped) |
-| `${GUID}` | Conversation GUID (regenerated on Clear) |
-
-Sample configurations for Amazon Bedrock, Anthropic, IBM watsonx.ai, Microsoft Azure, and OpenAI are included with the application.
-
-### Document Size Limits
-
-For very large documents (over 20,000 characters), the AI receives a truncated version centered around the editor caret position. A notification appears when this occurs.
+- **Edit -> Improve Writing (AI)** (⌥⌘I / Ctrl+Alt+I) sends the selected text, or the whole document if nothing is selected, with a ready-made request to fix grammar, spelling, clarity, and flow while keeping the meaning and Markdown structure. With a selection, the AI is sent only that text, never the rest of the document, and only the selection is replaced. The result comes back as a reviewable change in the chat panel, with **Accept** and **Reject** buttons.
+- Good requests: drafting paragraphs, sections, lists, or tables; improving grammar, clarity, and tone; adding Markdown formatting; suggesting how to organize the document; and writing blog posts, documentation, and READMEs.
+- For large documents the AI uses unified diffs instead of full replacements, which reduces token use and response time. Each change is previewed in its own block showing the resulting text, with added lines in bold.
+- Documents over 20,000 characters are shortened before sending: the AI receives about 10,000 characters on each side of the caret with a note of what was omitted, and a notice appears once.
+- The working folder starts as the folder of the open document.
+- The registration reminder (splash screen) can appear after every 10th message you send until a license is entered; see [Obtaining a License and Entering It in the License Dialog](#obtaining-a-license-and-entering-it-in-the-license-dialog).
+- The Dark Mode toolbar toggle switches the chat panel's theme too.
 
 ---
 
@@ -1000,7 +1079,7 @@ PurplePlatypus supports multiple editor windows. Each File menu -> New (⌘N) op
 | Cascade All | — |
 | Tile All | — |
 
-The Window menu also lists all open windows; select one to bring it to the front.
+The Window menu also lists all open windows; select one to bring it to the front. The window's editor takes keyboard focus, so you can type right away. Following a link to a document that is already open in a window (see [Links in the Preview](#links-in-the-preview)) does the same.
 
 ---
 
@@ -1013,9 +1092,9 @@ The Window menu also lists all open windows; select one to bring it to the front
 | Submit a Bug Report... | Opens the GitHub issue tracker |
 | Submit Feature Request... | Opens the GitHub issue tracker |
 | Purchase License Key... | Opens the store page |
-| License Key... | Enter your license key (see [License Key](#license-key)) |
+| License Key... | Enter your license key (see [Obtaining a License](#obtaining-a-license-and-entering-it-in-the-license-dialog)) |
 | Check for Updates... | Checks whether a newer version is available |
-| AI Settings... | Opens the AI settings (see [Configuration](#configuration)) |
+| AI Settings... | Opens the AI settings (see [Setting Up a Vendor and API Key](#setting-up-a-vendor-and-api-key)) |
 | AI Assistant | Shows or hides the AI chat panel |
 
 ---
@@ -1086,6 +1165,9 @@ h1, h2, h3 { font-family: "Helvetica Neue", sans-serif; color: #5b2a86; }
 body.dark-mode h1, body.dark-mode h2, body.dark-mode h3 { color: #c9a7ff; }
 blockquote { border-left: 4px solid #b482ff; }
 ```
+
+![Preview with demo/lavender.css applied – suggested file: assets/custom_stylesheet_preview.png](assets/custom_stylesheet_preview.png)
+
 
 In a saved HTML export, relative `url(...)` references in your stylesheet are kept as written. In the preview and in PDF export they are read relative to the stylesheet's folder.
 
@@ -1295,17 +1377,25 @@ To reset all settings to defaults, delete the settings files:
 You may report issues and request new features using our [GitHub issue tracker](https://github.com/richlesh/PurplePlatypus/issues).
 
 ---
-## License Key
+## Obtaining a License and Entering It in the License Dialog
 
-PurplePlatypus is free and open source software, but a license key helps support its continued development. Entering a key removes the registration reminder and shows your support for the project. To buy one, use Help menu -> Purchase License Key...
+PurplePlatypus is free and open source software (GNU General Public License v3.0). A license key is optional. It supports the continued development of the software, and entering one removes the registration reminders: the splash screen shown when the app starts and the reminder that appears periodically (every 10th time you use certain features, such as sending an AI chat message) while the app is unlicensed.
+
+### How to Obtain a License Key
+
+1. Open the purchase page in your web browser. You can reach it from the **License Key** dialog (click the link **Donate at Glowing Cat Software to get a license key.**) or, from **Help -> Purchase License Key...**.
+2. Complete the purchase using **the email address you want the key tied to**. The key is generated from that address, so use one you can still find later.
+3. Keep the license key you receive and the email address you used. Together they are your license.
+
+The key is **16 characters** (letters and digits), usually written in four groups of four: `XXXX-XXXX-XXXX-XXXX`.
 
 ### Entering Your License Key
 
-1. Open the **License Key** dialog:
-   - **All platforms:** Help menu -> License Key...
-   - **Windows/Linux:** also PurplePlatypus menu -> License Key...
-2. Paste the email that you used to purchase the license key and the 16 character license key into the fields of the dialog.
-3. If the email and license key are valid, the  **Save** button will activate.  Click it to save your license key in your settings file.
+1. Open the **License Key** dialog from the menu (see [Where to Find the License Key Dialog](#where-to-find-the-license-key-dialog)).
+2. Type or paste the **email address** you used for the purchase into the first field.
+3. Type or paste the **16-character license key** into the second field. You can paste it with or without dashes, in upper or lower case. The dialog adds the dashes and capital letters for you.
+4. When the email and key match, the **Save** button becomes active. Click **Save**.
+5. A confirmation ("License saved. Thank you!") appears, and the dialog closes. The registration reminder is gone from now on, and **About** shows that the app is licensed.
 
 <div style="text-align: center;">
 
@@ -1313,17 +1403,48 @@ PurplePlatypus is free and open source software, but a license key helps support
 
 </div>
 
-Once activated, your license key is stored locally and remembered between sessions. If activation fails, double-check that the key was copied in full with no extra spaces.
+Use **Cancel** to close the dialog without saving.
+
+The email address is not case-sensitive and extra spaces before or after it are ignored. Your license key is checked on your own computer, so no internet connection is needed to enter it.
+
+### Where Your License Is Stored
+
+Your email address and license key are saved in the app's settings file, in a folder named `glowingcat` inside the `.config` folder of your home folder:
+
+| System | Location |
+|--------|----------|
+| macOS and Linux | `~/.config/glowingcat/<appname>-settings.json` |
+| Windows | `.config\glowingcat\<appname>-settings.json` in your user folder (`C:\Users\<you>`) |
+
+PurplePlatypus uses `purpleplatypus-settings.json`. The key is remembered between sessions. To move a license to another computer, enter the same email and key there. To remove a license from this computer, delete the license entries from the settings file while the app is closed (or delete the settings file, which also resets your other settings).
+
+### Where to Find the License Key Dialog
+
+The menu location depends on the app:
+
+| App | Menu path |
+|-----|-----------|
+| PurplePlatypus | **Help -> License Key...** (macOS, Windows, Linux). On Windows and Linux it is also in the **PurplePlatypus** menu. **Help -> Purchase License Key...** opens the purchase page. |
+
+### Troubleshooting
+
+| Problem | What to do |
+|---------|-----------|
+| **Save** stays gray | The email and key do not match. Check that the email is exactly the address used for the purchase (watch for typos and for a different address than the one you expected), and that the key has 16 characters. |
+| Pasted key looks different | That is normal: the dialog removes characters that are not letters or digits, makes letters uppercase, and adds a dash after every fourth character. |
+| The reminder still appears after saving | Close and reopen the app, then open **About** to confirm it says the app is licensed. Re-enter the email and key if it does not. |
+| The license is gone after reinstalling or on a new computer | Settings live in your home folder, not in the app. Enter the same email and key again. |
+| You cannot find your key | Search your mailbox for the purchase receipt. If it is not there, contact Glowing Cat Software at [glowingcatsoftware.com](https://glowingcatsoftware.com) or through the app's GitHub issue tracker. |
 
 ### Why Support Open Source?
 
 PurplePlatypus is released under the GNU General Public License v3.0, which means it is free to use, study, modify, and share. Open source software like this is often maintained by small teams or individuals who rely on community support to keep improving it.
 
-Purchasing a license key — even though the software is free — directly funds:
+Purchasing a license key, even though the software is free, directly funds:
 
-- **Ongoing development** — New features, platform support, and Markdown enhancements
-- **Bug fixes and maintenance** — Keeping the app stable across macOS, Windows, and Linux
-- **Long-term sustainability** — Ensuring the project remains actively maintained
+- **Ongoing development**: new features, platform support, and other enhancements
+- **Bug fixes and maintenance**: keeping the app stable across macOS, Windows, and Linux
+- **Long-term sustainability**: ensuring the project remains actively maintained
 
 If PurplePlatypus is useful to you, considering a license purchase is a meaningful way to help sustain the open source ecosystem.
 
