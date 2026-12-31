@@ -372,38 +372,74 @@ public class EditorWindow {
     }
 
     /**
-     * Switches to another window from a Window menu command. On macOS, a window brought
-     * forward while the menu that ran the command is still closing can end up in front without
-     * becoming the key window: clicks and typing go nowhere until another window (Finder, a
-     * dialog) takes the key status and gives it back. So this waits for the menu to close,
-     * brings the window forward, and then opens and closes an invisible dialog on it, which
-     * hands the key status back to the window the same way closing the About dialog does.
+     * Switches to another window from a Window menu command and puts keyboard focus in its
+     * editor. On macOS, a window brought forward while the menu that ran the command is still
+     * closing can end up in front without becoming the key window: clicks and typing go nowhere
+     * until another window (Finder, a dialog) takes the key status and gives it back. So this
+     * waits for the menu to close, brings the app and the window forward, opens and closes an
+     * invisible dialog on it (which hands the key status back, as closing About does), focuses
+     * the editor, and then checks that it worked, trying the whole sequence again if not.
      */
     private static void switchToWindow(EditorWindow w) {
         pendingActivation = w;
-        javax.swing.Timer t = new javax.swing.Timer(MENU_CLOSE_DELAY_MS, e -> {
-            if (pendingActivation != w || !w.frame.isDisplayable()) return;
-            w.frame.setState(java.awt.Frame.NORMAL);
-            w.frame.toFront();
-            waitThenReclaimKey(w, ACTIVATION_RETRIES);
-        });
+        javax.swing.Timer t = new javax.swing.Timer(MENU_CLOSE_DELAY_MS, e -> switchAttempt(w, SWITCH_ATTEMPTS));
         t.setRepeats(false);
         t.start();
     }
 
     /** Time for a screen-menu-bar menu to finish closing before another window is raised. */
     private static final int MENU_CLOSE_DELAY_MS = 120;
+    /** Times the whole raise / reclaim / focus sequence is tried. */
+    private static final int SWITCH_ATTEMPTS = 4;
+    /** Wait after focusing before checking that the editor really has keyboard focus. */
+    private static final int FOCUS_CHECK_MS = 150;
 
-    private static void waitThenReclaimKey(EditorWindow w, int triesLeft) {
+    private static void switchAttempt(EditorWindow w, int attemptsLeft) {
+        if (pendingActivation != w || !w.frame.isDisplayable()) return;
+        try {
+            if (Desktop.isDesktopSupported()
+                    && Desktop.getDesktop().isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) {
+                Desktop.getDesktop().requestForeground(false);
+            }
+        } catch (Exception ex) {
+            // not supported here; toFront() is enough elsewhere
+        }
+        w.frame.setState(java.awt.Frame.NORMAL);
+        w.frame.toFront();
+        waitForActive(w, ACTIVATION_RETRIES, () -> w.reclaimKeyWindow(() -> {
+            w.frame.toFront();
+            w.refreshMenuBar();
+            w.editorPane.requestFocusInWindow();
+            javax.swing.Timer check = new javax.swing.Timer(FOCUS_CHECK_MS, e -> {
+                if (pendingActivation != w || !w.frame.isDisplayable()) return;
+                if (w.editorHasKeyboardFocus() || attemptsLeft <= 1) {
+                    pendingActivation = null;
+                    if (!w.editorHasKeyboardFocus()) w.editorPane.requestFocus();
+                } else {
+                    switchAttempt(w, attemptsLeft - 1);
+                }
+            });
+            check.setRepeats(false);
+            check.start();
+        }));
+    }
+
+    /** True if this window is the focused window and its editor owns keyboard focus. */
+    boolean editorHasKeyboardFocus() {
+        KeyboardFocusManager kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        return frame.isFocused() && kfm.getFocusedWindow() == frame && kfm.getFocusOwner() == editorPane;
+    }
+
+    /** Runs {@code then} once the window is active, or after the retries run out. */
+    private static void waitForActive(EditorWindow w, int triesLeft, Runnable then) {
         javax.swing.Timer t = new javax.swing.Timer(ACTIVATION_RETRY_MS, e -> {
             if (pendingActivation != w || !w.frame.isDisplayable()) return;
             if (!w.frame.isActive() && triesLeft > 1) {
                 w.frame.toFront();
-                waitThenReclaimKey(w, triesLeft - 1);
+                waitForActive(w, triesLeft - 1, then);
                 return;
             }
-            pendingActivation = null;
-            w.reclaimKeyWindow();
+            then.run();
         });
         t.setRepeats(false);
         t.start();
@@ -411,9 +447,9 @@ public class EditorWindow {
 
     /**
      * Opens and closes a tiny transparent dialog owned by this window. When it closes, the
-     * window becomes the key window again, then focus goes to the editor (or what had it).
+     * window becomes the key window again; then {@code after} runs.
      */
-    private void reclaimKeyWindow() {
+    private void reclaimKeyWindow(Runnable after) {
         JDialog kick = new JDialog(frame, false);
         kick.setUndecorated(true);
         kick.setFocusableWindowState(true);
@@ -424,6 +460,7 @@ public class EditorWindow {
         }
         kick.setSize(1, 1);
         kick.setLocation(frame.getX() + frame.getWidth() / 2, frame.getY() + frame.getHeight() / 2);
+        boolean[] done = {false};
         kick.addWindowListener(new WindowAdapter() {
             @Override
             public void windowActivated(WindowEvent e) {
@@ -432,31 +469,18 @@ public class EditorWindow {
 
             @Override
             public void windowClosed(WindowEvent e) {
-                SwingUtilities.invokeLater(() -> {
-                    frame.toFront();
-                    refreshMenuBar();
-                    focusEditorOrRecent();
-                });
+                if (done[0]) return;
+                done[0] = true;
+                SwingUtilities.invokeLater(after);
             }
         });
         // If the dialog never becomes active, close it anyway
-        javax.swing.Timer giveUp = new javax.swing.Timer(500, e -> {
+        javax.swing.Timer giveUp = new javax.swing.Timer(400, e -> {
             if (kick.isDisplayable()) kick.dispose();
         });
         giveUp.setRepeats(false);
         giveUp.start();
         kick.setVisible(true);
-    }
-
-    /** Focus to the component that last had it in this window if it is still showing, else the editor. */
-    private void focusEditorOrRecent() {
-        Component recent = frame.getMostRecentFocusOwner();
-        if (recent != null && recent.isShowing() && recent.isFocusable()
-                && SwingUtilities.getWindowAncestor(recent) == frame) {
-            recent.requestFocusInWindow();
-        } else {
-            editorPane.requestFocusInWindow();
-        }
     }
 
     private static final int ACTIVATION_RETRIES = 10;
@@ -5592,6 +5616,15 @@ public class EditorWindow {
             return;
         }
 
+        // Already open in a window (this one included): bring that window forward with the
+        // editor focused, and go to the #reference heading if there is one
+        EditorWindow existing = findOpenWindow(resolved);
+        if (existing != null) {
+            if (ref != null && !ref.isEmpty()) existing.navigateToAnchor(ref);
+            if (existing != this) switchToWindow(existing);
+            return;
+        }
+
         // Markdown (either a direct .md link or the .html -> .md fallback): open
         // in the editor and optionally jump to the #reference heading.
         EditorWindow opened = openFileInWindow(resolved);
@@ -5971,6 +6004,36 @@ public class EditorWindow {
     }
 
     // --- Static helpers ---
+
+    /**
+     * The open window showing {@code file}, or null. Paths are compared after resolving
+     * {@code ..}, symbolic links and letter case the way the file system does, and a
+     * {@code .textbundle} folder matches the window showing its {@code text.md}.
+     */
+    static EditorWindow findOpenWindow(File file) {
+        for (EditorWindow w : openInstances) {
+            if (w.currentFile != null && w.frame.isDisplayable() && sameDocument(w.currentFile, file)) return w;
+        }
+        return null;
+    }
+
+    /** True if a link to {@code linked} opens the document saved as {@code open} (see {@link #findOpenWindow}). */
+    static boolean sameDocument(File open, File linked) {
+        File target = linked;
+        if (target.isDirectory() && target.getName().toLowerCase().endsWith(".textbundle")) {
+            File md = new File(target, "text.md");
+            target = md.exists() ? md : new File(target, "text.markdown");
+        }
+        return canonical(open).equals(canonical(target));
+    }
+
+    private static File canonical(File f) {
+        try {
+            return f.getCanonicalFile();
+        } catch (IOException ex) {
+            return f.getAbsoluteFile().toPath().normalize().toFile();
+        }
+    }
 
     public static EditorWindow openFileInWindow(File file) {
         try {

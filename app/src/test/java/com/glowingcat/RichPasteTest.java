@@ -121,4 +121,78 @@ public class RichPasteTest {
         assertNull(RichPaste.convert(new java.awt.datatransfer.StringSelection("plain")));
         assertNull(RichPaste.convert(null));
     }
+
+    @Test
+    public void markdownCopiedFromTheEditorPastesAsItIs() throws Exception {
+        // The editor's Cmd+C is RSyntaxTextArea's "copy as styled text": HTML in one <pre>
+        String md = "# Heading\n\nSome **bold** text\n\n```java\nint x = 1;\n```\n\n- item one\n- item two\n";
+        java.awt.datatransfer.Transferable[] clip = new java.awt.datatransfer.Transferable[1];
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            org.fife.ui.rsyntaxtextarea.RSyntaxTextArea area = new org.fife.ui.rsyntaxtextarea.RSyntaxTextArea(md);
+            area.setSyntaxEditingStyle(org.fife.ui.rsyntaxtextarea.SyntaxConstants.SYNTAX_STYLE_MARKDOWN);
+            area.selectAll();
+            java.awt.datatransfer.Clipboard local = new java.awt.datatransfer.Clipboard("test");
+            area.getTransferHandler().exportToClipboard(area, local, javax.swing.TransferHandler.COPY);
+            String html = org.fife.ui.rsyntaxtextarea.HtmlUtil.getTextAsHtml(area, 0, md.length());
+            Map<DataFlavor, Object> m = new LinkedHashMap<>();
+            m.put(DataFlavor.fragmentHtmlFlavor, html);
+            m.put(DataFlavor.stringFlavor, md);
+            clip[0] = clip(m);
+            assertTrue(html, html.startsWith("<pre"));
+        });
+        assertNull(RichPaste.convert(clip[0]));
+    }
+
+    @Test
+    public void aSinglePreBlockIsPlainTextButPreAmongOtherContentConverts() {
+        assertNull(md("<div><pre>code\nmore</pre></div>"));
+        assertNull(md("  <pre style=\"x\"><span>a</span><br><span>b</span></pre>  "));
+        String mixed = md("<p>Intro</p><pre>code</pre>");
+        assertTrue(mixed, mixed.contains("Intro") && mixed.contains("```"));
+    }
+
+    /** The visible text of Markdown rendered by CommonMark. */
+    private static String rendered(String markdown) {
+        String html = org.commonmark.renderer.html.HtmlRenderer.builder().build()
+                .render(org.commonmark.parser.Parser.builder().build().parse(markdown));
+        return org.jsoup.Jsoup.parse(html).text();
+    }
+
+    @Test
+    public void angleBracketsAreOnlyEscapedWhereMarkdownNeedsIt() {
+        assertEquals("Use **bold** when a < b and b > c.",
+                md("<p>Use <b>bold</b> when a &lt; b and b &gt; c.</p>"));
+        assertEquals("**Arrow** -> and <- and x<=y, 3 > 2",
+                md("<p><b>Arrow</b> -&gt; and &lt;- and x&lt;=y, 3 &gt; 2</p>"));
+        // A < that could start a tag keeps its backslash, so the text isn't turned into HTML
+        assertEquals("The **tag** \\<div> wraps \\<span class=\"x\">text\\</span>.",
+                md("<p>The <b>tag</b> &lt;div&gt; wraps &lt;span class=\"x\"&gt;text&lt;/span&gt;.</p>"));
+        // A > at the start of a line would begin a quote
+        assertEquals("**x**\n\n\\> not a quote", md("<p><b>x</b></p><p>&gt; not a quote</p>"));
+        // Code is left alone
+        assertEquals("*code* `<div>`", md("<p><i>code</i> <code>&lt;div&gt;</code></p>"));
+    }
+
+    @Test
+    public void pastedTextRendersBackToWhatWasCopied() {
+        String[] pages = {
+            "<p>Use <b>bold</b> when a &lt; b and b &gt; c.</p>",
+            "<p>The <b>tag</b> &lt;div&gt; wraps &lt;span class=\"x\"&gt;text&lt;/span&gt;.</p>",
+            "<p><b>Arrow</b> -&gt; and &lt;- and x&lt;=y, 3 &gt; 2</p>",
+            "<p><b>Email</b> &lt;me@example.com&gt; and &lt;https://x.org&gt;</p>",
+            "<p><b>Comment</b> &lt;!-- hidden --&gt; and &lt;?php ?&gt;</p>",
+            "<ul><li><b>a</b> &gt; b</li><li>&lt;tag&gt;</li></ul>",
+            "<blockquote><p><b>q</b> &gt; inside</p></blockquote>",
+        };
+        for (String page : pages) {
+            String text = org.jsoup.Jsoup.parse(page).text();
+            assertEquals(page, text, rendered(md(page)));
+        }
+    }
+
+    @Test
+    public void unescapeKeepsFencedCodeAndCodeSpans() {
+        assertEquals("```\n\\<raw\\>\n```\na > b `\\>`",
+                RichPaste.unescapeAngleBrackets("```\n\\<raw\\>\n```\na \\> b `\\>`"));
+    }
 }

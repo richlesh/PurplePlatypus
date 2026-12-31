@@ -113,15 +113,143 @@ final class RichPaste {
      */
     static String toMarkdown(String html, String plain) {
         Document doc = clean(html);
+        // HTML that is just one <pre> is text copied from a code editor, including this one
+        // (the editor's Copy puts its syntax-colored text on the clipboard as <pre>): paste it as is
+        if (isSinglePre(doc.body())) return null;
         String md = CONVERTER.convert(doc.body().html());
         md = md.replace('\u00a0', ' ').replace("\r", "");
         md = md.replaceAll("[ \\t]+\\n", "\n").replaceAll("\\n{3,}", "\n\n").strip();
+        md = unescapeAngleBrackets(md);
         if (md.isEmpty()) return null;
         // One fenced block is just copied code (IDEs put the text in <pre>): paste it as it is
         if (md.startsWith("```") && md.endsWith("```") && md.indexOf("```", 3) == md.length() - 3) return null;
         if (plain != null && squash(md).equals(squash(plain))) return null;
         return md;
     }
+
+    /** True if the only content of {@code body} is one {@code <pre>} element (whitespace aside). */
+    static boolean isSinglePre(Element body) {
+        Element only = null;
+        for (Node n : body.childNodes()) {
+            if (n instanceof TextNode t) {
+                if (!t.isBlank()) return false;
+            } else if (n instanceof Element e) {
+                if (only != null) return false;
+                only = e;
+            }
+        }
+        // Unwrap plain containers such as <div><pre>..</pre></div>
+        while (only != null && (only.tagName().equals("div") || only.tagName().equals("span"))) {
+            Element inner = null;
+            for (Node n : only.childNodes()) {
+                if (n instanceof TextNode t) {
+                    if (!t.isBlank()) return false;
+                } else if (n instanceof Element e) {
+                    if (inner != null) return false;
+                    inner = e;
+                }
+            }
+            only = inner;
+        }
+        return only != null && only.tagName().equals("pre");
+    }
+
+    /**
+     * The converter puts a backslash before every {@code <} and {@code >} in the text. Markdown
+     * only needs one before a {@code <} that could start an HTML tag or autolink (followed by a
+     * letter, {@code /}, {@code !} or {@code ?}), and before a {@code >} that starts a line,
+     * where it would begin a quote. The other backslashes are removed, outside code.
+     */
+    static String unescapeAngleBrackets(String md) {
+        if (!md.contains("\\<") && !md.contains("\\>")) return md;
+        StringBuilder out = new StringBuilder(md.length());
+        boolean inFence = false;
+        String fence = null;
+        String[] lines = md.split("\n", -1);
+        for (int li = 0; li < lines.length; li++) {
+            String line = lines[li];
+            if (li > 0) out.append('\n');
+            java.util.regex.Matcher f = FENCE_LINE.matcher(line);
+            if (f.find()) {
+                String marker = f.group(1);
+                if (!inFence) {
+                    inFence = true;
+                    fence = marker;
+                } else if (marker.charAt(0) == fence.charAt(0) && marker.length() >= fence.length()) {
+                    inFence = false;
+                }
+                out.append(line);
+                continue;
+            }
+            if (inFence) {
+                out.append(line);
+                continue;
+            }
+            out.append(unescapeLine(line));
+        }
+        return out.toString();
+    }
+
+    private static final Pattern FENCE_LINE = Pattern.compile("^ {0,3}(`{3,}|~{3,})");
+
+    private static String unescapeLine(String line) {
+        StringBuilder sb = new StringBuilder(line.length());
+        int n = line.length();
+        // Where the line's content starts, after indentation and quote/list markers
+        int contentStart = 0;
+        java.util.regex.Matcher lead = LEADING_MARKERS.matcher(line);
+        if (lead.lookingAt()) contentStart = lead.end();
+        int i = 0;
+        while (i < n) {
+            char c = line.charAt(i);
+            if (c == '`') {
+                // Copy a code span through its closing run of the same length
+                int j = i;
+                while (j < n && line.charAt(j) == '`') j++;
+                String run = line.substring(i, j);
+                int close = line.indexOf(run, j);
+                while (close >= 0 && close + run.length() < n && line.charAt(close + run.length()) == '`') {
+                    close = line.indexOf(run, close + run.length() + 1);
+                }
+                if (close < 0) {
+                    sb.append(run);
+                    i = j;
+                } else {
+                    sb.append(line, i, close + run.length());
+                    i = close + run.length();
+                }
+                continue;
+            }
+            if (c == '\\' && i + 1 < n) {
+                char next = line.charAt(i + 1);
+                if (next == '<') {
+                    char after = i + 2 < n ? line.charAt(i + 2) : ' ';
+                    boolean couldBeTag = Character.isLetter(after) || after == '/' || after == '!' || after == '?';
+                    if (!couldBeTag) {
+                        sb.append('<');
+                        i += 2;
+                        continue;
+                    }
+                } else if (next == '>') {
+                    if (i > contentStart || !line.substring(0, i).isBlank()) {
+                        sb.append('>');
+                        i += 2;
+                        continue;
+                    }
+                }
+                sb.append(c).append(next);
+                i += 2;
+                continue;
+            }
+            sb.append(c);
+            i++;
+        }
+        return sb.toString();
+    }
+
+    /** Indentation, quote markers and a list marker at the start of a line. */
+    private static final Pattern LEADING_MARKERS =
+            Pattern.compile("^[ \\t]*(?:>[ \\t]?)*(?:(?:[-*+]|\\d{1,9}[.)])[ \\t]+)?");
 
     /** Text with whitespace and backslash escapes removed, for "did conversion add anything". */
     private static String squash(String s) {
