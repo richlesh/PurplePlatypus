@@ -6,7 +6,7 @@
 
 # PurplePlatypus User Guide
 
-**Version 1.22.6**
+**Version 1.23.0**
 
 PurplePlatypus is a lightweight desktop Markdown editor with a live preview pane, an AI writing assistant, and live spell checking. It runs on macOS, Windows, and Linux.
 
@@ -683,7 +683,7 @@ For large files, preview updates are debounced (500ms delay after you stop typin
 
 ## AI Writing Assistant
 
-PurplePlatypus includes an AI chat panel. You connect it to a large language model (LLM) service of your choice, and it can read your current document, suggest changes you can review, search the web, and work with files in a folder you choose. PurplePlatypus does not include an AI service of its own: you supply an account and an API key with a vendor (or run a local model with Ollama).
+PurplePlatypus includes an AI chat panel. You connect it to a large language model (LLM) service of your choice, and it can read your current document, suggest changes you can review, search the web, and work with files in a folder you choose. PurplePlatypus does not include an AI service of its own: you supply an account and an API key with a vendor (or run a local model with Ollama, or use the Kiro CLI installed on your computer).
 
 ### Opening the Chat Panel
 
@@ -705,6 +705,8 @@ Open **Help -> AI Settings...** (on Windows and Linux it is also in the **Purple
 | **Model** | The model to use. After you pick a vendor and enter an API key, the list is filled in from the vendor automatically. You can also type a model name. |
 | **API Key** | The secret key from your vendor account. It is shown as dots. |
 | **Endpoint** | Shown only for the **Generic OpenAI API** vendor. The base URL of an OpenAI-compatible server, for example `http://myserver:8000/v1`. |
+| **Kiro CLI path** | Shown only for the **Kiro CLI** vendor. Leave it empty to find `kiro-cli` automatically. See [Using Kiro CLI](#using-kiro-cli). |
+| **Tools Kiro may use without asking** | Shown only for the **Kiro CLI** vendor. A comma-separated list of Kiro's tool names, `read_file,grep_search` by default. |
 | **Get API key...** | A link that opens the vendor's page for creating a key. Not shown for Generic and Generic OpenAI API. |
 | **Configure...** | Shown only for the **Generic** vendor. Opens the YAML editor described under [Generic (YAML) Vendor](#generic-yaml-vendor). |
 
@@ -717,7 +719,7 @@ Steps:
 
 ![AI Settings dialog](assets/AISettingsDialog.png){width=50%}
 
-The model list is only fetched when an API key is present. The exceptions are **Ollama** and **Generic OpenAI API**, which are fetched without a key. If the list stays empty, check the key, the endpoint, and your network connection; you can still type a model name into the **Model** field by hand.
+The model list is only fetched when an API key is present. The exceptions are **Ollama**, **Generic OpenAI API** and **Kiro CLI**, which are fetched without a key. If the list stays empty, check the key, the endpoint, and your network connection; you can still type a model name into the **Model** field by hand.
 
 Clicking **OK** saves your settings and the next message you send uses the new vendor, model, and key. **Cancel** discards the changes.
 
@@ -735,6 +737,7 @@ Clicking **OK** saves your settings and the next message you send uses the new v
 | Google | OpenAI-compatible | |
 | Groq | OpenAI-compatible | |
 | IBM watsonx | OpenAI-compatible | |
+| Kiro CLI | Runs the `kiro-cli` program on your computer | Uses your `kiro-cli` login, or an API key. Kiro uses its own tools. See below. |
 | Meta | OpenAI-compatible | |
 | Microsoft Azure | OpenAI-compatible | The built-in address contains the placeholder `YOUR_RESOURCE_NAME`. Use **Generic** or **Generic OpenAI API** with your own resource address. |
 | Mistral | OpenAI-compatible | |
@@ -753,6 +756,22 @@ The default vendor and model for a new installation are **OpenAI** and `gpt-4o`.
 3. Choose one of your installed models in **Model**.
 
 Models that do not support tool calls (for example some small models) answer without web search, files, or commands.
+
+### Using Kiro CLI
+
+The **Kiro CLI** vendor runs the [Kiro CLI](https://kiro.dev/docs/cli/) installed on your computer, with no window of its own, once for each message you send.
+
+1. Install Kiro CLI and sign in once in a terminal with `kiro-cli login`.
+2. In **AI Settings...**, choose **Kiro CLI**. Leave **API Key** empty to use that login. The **Model** list is filled in from `kiro-cli` (for example `auto` and the Claude models); leave it empty to use Kiro's default.
+3. Click **OK**.
+
+Instead of signing in, you can paste a Kiro API key (see [Kiro headless mode](https://kiro.dev/docs/cli/headless/)). It is passed to `kiro-cli` as the `KIRO_API_KEY` environment variable, never on its command line. If `kiro-cli` is already signed in, it uses that login and ignores the key; AI Settings warns you when that happens. Run `kiro-cli logout` to use the key.
+
+PurplePlatypus looks for `kiro-cli` in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and the folders on your `PATH`, or in the `KIRO_CHAT_CLI_BIN` environment variable. If it is somewhere else, enter its full path in **Kiro CLI path**.
+
+**Tools.** Kiro is an agent with its own tools, so the [agent tools](#agent-tools) described below, and their **Allow** and **Deny** buttons, are not used. Kiro runs in the chat's working folder (the open document's folder, or the one chosen with **Set Directory...**), or in an empty folder when there is none. Because nobody is there to approve a request, Kiro can only use the tools listed in **Tools Kiro may use without asking**; it is refused anything else. The default, `read_file,grep_search`, lets it read and search files but not change them or run commands. Add `fs_write` to let it edit files, or enter `*` to allow every tool, including running commands. Leave the field empty to allow no tools.
+
+**Conversation.** The first message of a chat sends the instructions and your message. Each later message is sent on its own and continues the same Kiro session, so Kiro remembers the conversation. After **Clear**, a cancelled request or an error, the next message starts a new session with the whole conversation so far. A request stops after 30 minutes. Kiro CLI sends text only.
 
 ### Generic (YAML) Vendor
 
@@ -819,7 +838,7 @@ The AI can propose edits to the open document in two ways.
 
 ### Agent Tools
 
-When the vendor and model support tool calls (OpenAI-compatible vendors and Anthropic), the AI can use these tools. Each call appears in the chat as a card showing what was requested and the result.
+When the vendor and model support tool calls (OpenAI-compatible vendors and Anthropic), the AI can use these tools. **Kiro CLI** uses its own tools instead; see [Using Kiro CLI](#using-kiro-cli). Each call appears in the chat as a card showing what was requested and the result.
 
 | Tool | What it does | Asks first? |
 |------|--------------|-------------|
@@ -855,6 +874,7 @@ A single request stops after 25 rounds of tool calls ("Stopped after 25 tool ste
 - The **Web fetch** tool contacts whatever site the AI asks for, and **Web search** sends the search text to Brave Search or Tavily.
 - API keys are stored in `~/.config/glowingcat/ai-settings.json`. The folder and the files in it are readable only by your user account (on systems that support file permissions), and the AI's file tools can never read that folder. The keys are stored as plain text, so do not copy or share the file.
 - For troubleshooting, the app writes the most recent system prompt, request, and response as plain-text files named `glowingcat-ai-system-prompt.md`, `glowingcat-ai-prompt.md`, and `glowingcat-ai-response.md` in `~/.config/glowingcat`. They stay on your computer, can contain your document text, and are overwritten by the next request.
+- With **Kiro CLI**, the same information goes to Kiro's service through the `kiro-cli` program, and Kiro can read the files in the chat's working folder with the tools you allow.
 - If you use a corporate or self-hosted model, the Generic vendor lets you send data only to your own server.
 
 ### Troubleshooting AI Chat
@@ -866,6 +886,8 @@ A single request stops after 25 rounds of tool calls ("Stopped after 25 tool ste
 | *Failed to apply diff* | Ask the AI to regenerate the change. |
 | Code blocks have no colors or buttons | The embedded browser component could not start, so the basic renderer is in use. The console shows the reason. |
 | The AI cannot search the web | Choose a provider and enter its API key under **Web Search** in AI Settings. |
+| *kiro-cli was not found* | Install Kiro CLI, or enter its full path in **Kiro CLI path** in AI Settings. |
+| *kiro-cli failed (exit ...)* | The message includes Kiro's own error. Run `kiro-cli whoami` in a terminal to check that you are signed in, or check the API key. |
 | The AI cannot read or write files | Save the document or click **Set Directory...** to choose a working folder, and check that the model supports tool calls. |
 
 ### PurplePlatypus Specifics
